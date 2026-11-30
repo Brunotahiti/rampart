@@ -87,8 +87,8 @@ dans App Store Connect, ajoute la langue « Anglais » à la fiche et glisse-y l
 L'aperçu vidéo, lui, montre l'interface en français.
 
 L'en-tête et l'image des résultats de recherche sont des illustrations générées avec
-Higgsfield à partir de `higgsfield/keyart.png`. Elles portent le titre français « Bastions —
-L'Ère des sièges » : pour la fiche anglaise, il faudra une variante « The Age of Sieges ».
+Higgsfield à partir de `higgsfield/keyart.png`. Elles portent le titre du jeu : « L'Ère des sièges »
+dans `en-tete-et-recherche/`, « The Age of Sieges » dans `en/en-tete-et-recherche/`.
 La citadelle et le titre sont placés au centre, dans la zone sûre indiquée par Apple ; vérifie
 le cadrage avec le bouton « Aperçu » d'App Store Connect.
 
