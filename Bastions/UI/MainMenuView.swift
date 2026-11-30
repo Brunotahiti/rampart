@@ -30,6 +30,16 @@ struct MainMenuView: View {
                             .padding(.horizontal, 14)
                             .frame(height: 40)
                             .panel(radius: 20)
+                            Button { router.go(.help) } label: {
+                                Image(systemName: "questionmark")
+                                    .font(.system(size: 16, weight: .heavy))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 44, height: 40)
+                                    .panel(radius: 20)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(PressScaleStyle())
+                            .accessibilityLabel(Text("Aide"))
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -65,9 +75,9 @@ struct MainMenuView: View {
                             MenuTile(icon: "gearshape.fill", title: L("Réglages"),
                                      subtitle: L("Son, vibrations, effets"),
                                      tint: Palette.mist) { router.go(.settings) }
-                            MenuTile(icon: "questionmark.circle.fill", title: L("Aide"),
-                                     subtitle: L("Règles du jeu"),
-                                     tint: Palette.mist) { router.go(.help) }
+                            MenuTile(icon: "person.2.fill", title: L("Deux joueurs"),
+                                     subtitle: L("Duel ou alliance"),
+                                     tint: Palette.coral) { router.go(.multiplayer) }
                         }
                     }
                     .frame(width: min(geo.size.width * (geo.size.width < 760 ? 0.56 : 0.5), 520))

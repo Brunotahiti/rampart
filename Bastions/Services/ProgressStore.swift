@@ -15,6 +15,21 @@ enum GameMode: Codable, Hashable {
     case campaign(Int)
     case survival
     case daily(String)
+    /// Deux joueurs : la graine partagée garantit les mêmes vagues sur les deux appareils.
+    case duel(UInt64)
+    case alliance(UInt64)
+
+    var isDuel: Bool {
+        if case .duel = self { return true }
+        return false
+    }
+
+    var isMultiplayer: Bool {
+        switch self {
+        case .duel, .alliance: return true
+        default: return false
+        }
+    }
 
     var level: LevelDefinition {
         switch self {
@@ -24,6 +39,10 @@ enum GameMode: Codable, Hashable {
             return LevelCatalog.survival
         case .daily(let key):
             return LevelCatalog.daily(key: key)
+        case .duel(let seed):
+            return LevelCatalog.multiplayer(seed: seed, endless: true)
+        case .alliance(let seed):
+            return LevelCatalog.multiplayer(seed: seed, endless: false)
         }
     }
 
@@ -32,6 +51,8 @@ enum GameMode: Codable, Hashable {
         case .campaign(let index): return L("Niveau %lld — %@", index + 1, level.name)
         case .survival: return L("Survie")
         case .daily: return L("Défi du jour")
+        case .duel: return L("Duel — 1 contre 1")
+        case .alliance: return L("Alliance — 2 contre l’ordinateur")
         }
     }
 }

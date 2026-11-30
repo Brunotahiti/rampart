@@ -97,6 +97,10 @@ final class GameSession: ObservableObject {
     @Published var banner: PhaseBanner?
     @Published var enemiesRemaining = 0
     @Published var cannonStates: [CannonStatus] = []
+    // Deux joueurs
+    @Published var partnerCrystal = GameSession.crystalMaxHP
+    @Published var supportCharges = 0
+    @Published var waitingForPartner = false
 
     // MARK: État du monde, lu par la scène à chaque image
 
@@ -123,6 +127,14 @@ final class GameSession: ObservableObject {
     var enemiesDestroyed = 0
     var enemiesSpawned = 0
     var wavesCleared = 0
+
+    let net = MultiplayerService.shared
+    var incomingAttacks: [EnemyKind] = []
+    var attackTimer = 0.0
+    var supportProgress = 0
+    var partnerCleared = false
+    private var statusTimer = 0.0
+    private var choiceTimer = 0.0
 
     private var openingQueue: [PieceShape] = []
     private var undoStack: [BuildSnapshot] = []
@@ -161,6 +173,10 @@ final class GameSession: ObservableObject {
             cannons.append(Cannon(id: cannons.count, cell: cell, outpost: true, armed: false))
         }
 
+        if mode.isMultiplayer {
+            net.onMessage = { [weak self] message in self?.receive(message) }
+            net.onDisconnect = { [weak self] in self?.receive(.leave) }
+        }
         if let saved {
             restore(saved)
         } else {
@@ -235,7 +251,8 @@ final class GameSession: ObservableObject {
     }
 
     func saveSnapshot() {
-        guard phase != .finished else { return }
+        // Une partie à deux ne se reprend pas : l'autre joueur, lui, ne s'est pas arrêté.
+        guard phase != .finished, !mode.isMultiplayer else { return }
         let live = LiveState(
             timeRemaining: timeRemaining, clock: clock, siegeClock: siegeClock, shieldTime: shieldTime,
             cannons: cannons, enemies: enemies, projectiles: projectiles, pendingSpawns: pendingSpawns,
@@ -258,7 +275,21 @@ final class GameSession: ObservableObject {
     // MARK: Boucle principale
 
     func update(_ dt: Double) {
-        guard !paused, phase != .finished, phase != .upgradeChoice else { return }
+        // À deux, le temps ne s'arrête pas : la pause n'affiche que le menu.
+        guard !paused || mode.isMultiplayer, phase != .finished else { return }
+        if mode.isMultiplayer {
+            statusTimer -= dt
+            if statusTimer <= 0 {
+                statusTimer = 1
+                net.send(.status(crystal: crystalHP, score: score))
+            }
+            if phase == .upgradeChoice {
+                // Choix limité à 8 secondes pour ne pas faire attendre l'autre joueur.
+                choiceTimer -= dt
+                if choiceTimer <= 0, let choice = upgradeChoices.first { chooseUpgrade(choice) }
+            }
+        }
+        guard phase != .upgradeChoice else { return }
         clock += dt
         updateWind()
         switch phase {
@@ -504,6 +535,7 @@ final class GameSession: ObservableObject {
             return
         }
         upgradeChoices = picks
+        choiceTimer = 8
         phase = .upgradeChoice
         audio.setTheme(.calm)
         saveSnapshot()
@@ -525,8 +557,10 @@ final class GameSession: ObservableObject {
     // MARK: Fin de partie
 
     func finish(victory: Bool) {
-        guard phase != .finished else { return }
+        guard result == nil else { return }
         phase = .finished
+        waitingForPartner = false
+        if mode.isMultiplayer && !victory && crystalHP <= 0 { net.send(.defeated) }
         projectiles = []
         if victory { score += crystalHP * 10 }
 
@@ -559,6 +593,9 @@ final class GameSession: ObservableObject {
             previousBest = data.dailyBest[key] ?? 0
             shards = score / 150
             data.dailyBest = [key: max(previousBest, score)]
+        case .duel, .alliance:
+            stars = 0
+            shards = score / 200 + (victory ? 30 : 0)
         }
         data.shards += shards
         data.savedGame = nil
@@ -567,10 +604,11 @@ final class GameSession: ObservableObject {
         switch mode {
         case .survival: GameCenter.shared.submit(score, to: GameCenter.survivalBoard)
         case .daily: GameCenter.shared.submit(score, to: GameCenter.dailyBoard)
-        case .campaign: break
+        case .campaign, .duel, .alliance: break
         }
 
-        let countsAsBest = mode == .survival || victory || { if case .daily = mode { return true } else { return false } }()
+        let isDaily: Bool = { if case .daily = mode { return true } else { return false } }()
+        let countsAsBest = !mode.isMultiplayer && (mode == .survival || victory || isDaily)
         result = GameResult(
             victory: victory, score: score, stars: stars, shards: shards,
             enemiesDestroyed: enemiesDestroyed, wavesCleared: wavesCleared,
@@ -580,5 +618,54 @@ final class GameSession: ObservableObject {
         )
         audio.play(victory ? .victory : .defeat)
         if victory { Haptics.success() } else { Haptics.error() }
+    }
+
+    // MARK: Deux joueurs
+
+    func receive(_ message: NetMessage) {
+        guard mode.isMultiplayer, result == nil else { return }
+        switch message {
+        case .status(let crystal, _):
+            if crystal != partnerCrystal { partnerCrystal = crystal }
+        case .attack(let kind):
+            // Chaque engin détruit par l'adversaire vient grossir nos propres vagues.
+            if incomingAttacks.count < 6 { incomingAttacks.append(kind) }
+        case .support:
+            shieldTime = max(shieldTime, 6)
+            let maxHP = upgrades.wallMaxHP
+            for cell in walls.filter({ $0.value < maxHP }).sorted(by: { $0.value < $1.value }).prefix(2).map({ $0.key }) {
+                walls[cell] = maxHP
+                events.append(.wallRepaired(cell))
+            }
+            wallsVersion += 1
+            events.append(.text(L("Renfort allié !"), level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
+            audio.play(.upgrade)
+        case .defeated:
+            partnerCrystal = 0
+            if case .duel = mode { finish(victory: true) } else { finish(victory: false) }
+        case .cleared:
+            partnerCleared = true
+            if waitingForPartner { finish(victory: true) }
+        case .leave:
+            // En duel, l'abandon vaut victoire. En alliance, on termine seul.
+            if case .duel = mode {
+                finish(victory: true)
+            } else {
+                partnerCleared = true
+                if waitingForPartner { finish(victory: true) }
+            }
+        case .start:
+            break
+        }
+    }
+
+    /// Alliance : envoie à l'allié un bouclier de 6 secondes et la réparation de deux murs.
+    func sendSupport() {
+        guard supportCharges > 0, result == nil else { return }
+        supportCharges -= 1
+        net.send(.support)
+        events.append(.text(L("Renfort envoyé"), level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
+        audio.play(.upgrade)
+        Haptics.success()
     }
 }

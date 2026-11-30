@@ -198,6 +198,23 @@ enum LevelCatalog {
         endless: true, seed: 0x5EED
     )
 
+    /// Carte commune aux deux joueurs. Duel : vagues sans fin, de plus en plus dures, jusqu'à la
+    /// chute d'un cristal. Alliance : cinq vagues à repousser chacun de son côté.
+    static func multiplayer(seed: UInt64, endless: Bool) -> LevelDefinition {
+        var rng = SeededRNG(seed: seed)
+        let theme = SkyTheme.all[rng.int(SkyTheme.all.count)]
+        let waves = endless ? [] : (0..<5).map { WaveGenerator.make(index: $0 + 1, seed: seed) }
+        return LevelDefinition(
+            name: endless ? L("Duel") : L("Alliance"),
+            objective: endless ? L("Tiens plus longtemps que ton adversaire.") : L("Repoussez 5 vagues, chacun sa citadelle."),
+            lesson: L("Deux joueurs"),
+            difficulty: 3, theme: theme,
+            gaps: 2, cannons: threeCannons, outposts: [Cell(11, 5), Cell(6, 9)],
+            buildTime: 26, repairTime: 18, pieceTier: 2, reserve: 6, wind: rng.range(0.2...0.6),
+            waves: waves, endless: endless, seed: seed
+        )
+    }
+
     static func todayKey(_ date: Date = Date()) -> String {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)

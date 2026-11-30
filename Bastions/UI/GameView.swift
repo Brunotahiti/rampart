@@ -184,6 +184,15 @@ private struct GameScreen: View {
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
 
+            if session.waitingForPartner {
+                VStack(spacing: 8) {
+                    ProgressView().tint(Palette.turquoise)
+                    Text("Citadelle sauvée !").font(.rounded(24, .heavy)).foregroundStyle(Palette.gold)
+                    Text("En attente de ton allié…").font(.rounded(15, .semibold)).foregroundStyle(.white)
+                }
+                .padding(24)
+                .panel(radius: 22)
+            }
             if session.phase == .upgradeChoice {
                 UpgradeChoiceOverlay(session: session)
                     .transition(.opacity)
@@ -280,6 +289,18 @@ private struct TopBar: View {
                     .fixedSize()
             }
             .animation(.easeOut(duration: 0.25), value: session.crystalHP)
+
+            if session.mode.isMultiplayer {
+                // Cristal de l'autre joueur : rival en duel, allié en alliance.
+                HStack(spacing: 4) {
+                    Image(systemName: session.mode.isDuel ? "figure.fencing" : "person.2.fill")
+                        .font(.system(size: 14, weight: .bold))
+                    Text("\(session.partnerCrystal)").monospacedDigit()
+                }
+                .font(.rounded(15))
+                .foregroundStyle(session.mode.isDuel ? Palette.coral : Palette.gold)
+                .fixedSize()
+            }
 
             WindBadge(strength: session.windStrength, angle: session.windAngle, narrow: narrow)
 
@@ -455,6 +476,15 @@ private struct SidePanel: View {
         .foregroundStyle(.white)
         .frame(minHeight: 38)
         Spacer(minLength: 0)
+        if case .alliance = session.mode {
+            Button {
+                session.sendSupport()
+            } label: {
+                Label(L("Renfort ×%lld", session.supportCharges), systemImage: "shield.lefthalf.filled").font(.rounded(14))
+            }
+            .buttonStyle(BastionButtonStyle(kind: .secondary, height: 44))
+            .disabled(session.supportCharges == 0)
+        }
         Button {
             session.fire()
         } label: {

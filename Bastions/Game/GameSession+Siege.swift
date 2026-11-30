@@ -67,7 +67,18 @@ extension GameSession {
         waveIndex += 1
         events.append(.text(L("Vague repoussée +250"), level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
         if let total = totalWaves, waveIndex >= total {
-            finish(victory: true)
+            if case .alliance = mode {
+                // La victoire est commune : il faut que l'allié ait lui aussi tenu.
+                net.send(.cleared)
+                if partnerCleared {
+                    finish(victory: true)
+                } else {
+                    phase = .finished
+                    waitingForPartner = true
+                }
+            } else {
+                finish(victory: true)
+            }
         } else {
             offerUpgrades()
         }
@@ -82,6 +93,11 @@ extension GameSession {
             timeRemaining -= dt
             shieldTime = max(0, shieldTime - dt)
             spawnDue()
+            attackTimer -= dt
+            if attackTimer <= 0, !incomingAttacks.isEmpty {
+                attackTimer = 2.5
+                spawnAttack(incomingAttacks.removeFirst())
+            }
             updateEnemies(dt)
         }
         updateProjectiles(dt)
@@ -237,6 +253,24 @@ extension GameSession {
             pendingSpawns.removeFirst()
             spawn(spec)
         }
+    }
+
+    /// Engin envoyé par l'adversaire en duel. Les engins fixes prennent un îlot libre ;
+    /// s'il n'y en a plus, c'est un bélier qui arrive à la place.
+    private func spawnAttack(_ kind: EnemyKind) {
+        var kind = kind
+        var slot = rng.int(3)
+        if kind.isStationary {
+            let taken = Set(enemies.filter { $0.kind.isStationary }.map { Cell.containing($0.pos) })
+            let free = Board.enemySlots.indices.filter { !taken.contains(Board.enemySlots[$0]) }
+            if free.isEmpty {
+                kind = .ram
+            } else {
+                slot = free[rng.int(free.count)]
+            }
+        }
+        spawn(SpawnSpec(kind: kind, slot: slot, delay: 0, armored: false))
+        events.append(.text(L("Renfort ennemi !"), CGPoint(x: Double(Board.cols) - 3, y: Double(Board.rows) - 1), .bad))
     }
 
     private func spawn(_ spec: SpawnSpec) {
@@ -468,6 +502,12 @@ extension GameSession {
                 let points = Int(Double(enemy.kind.score) * (enemy.armored ? 1.5 : 1))
                 score += points
                 enemiesDestroyed += 1
+                if case .duel = mode {
+                    net.send(.attack(enemy.kind))
+                } else if case .alliance = mode {
+                    supportProgress += 1
+                    if supportProgress % 3 == 0 { supportCharges += 1 }
+                }
                 events.append(.enemyDestroyed(enemy.pos, enemy.kind))
                 events.append(.text("+\(points)", enemy.pos + CGPoint(x: 0, y: 0.8), .good))
                 audio.play(.enemyDown)

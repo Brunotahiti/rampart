@@ -105,19 +105,23 @@ struct PauseOverlay: View {
                             Label("Aide", systemImage: "questionmark.circle.fill")
                         }
                         .buttonStyle(BastionButtonStyle(kind: .secondary, height: 46))
-                        Button {
-                            router.play(.new(session.mode))
-                        } label: {
-                            Label("Recommencer", systemImage: "arrow.counterclockwise")
+                        if !session.mode.isMultiplayer {
+                            Button {
+                                router.play(.new(session.mode))
+                            } label: {
+                                Label("Recommencer", systemImage: "arrow.counterclockwise")
+                            }
+                            .buttonStyle(BastionButtonStyle(kind: .secondary, height: 46))
                         }
-                        .buttonStyle(BastionButtonStyle(kind: .secondary, height: 46))
                         Button {
                             router.go(.menu)
                         } label: {
                             Label("Menu principal", systemImage: "house.fill")
                         }
                         .buttonStyle(BastionButtonStyle(kind: .quiet, height: 46))
-                        Text("La partie est sauvegardée : tu peux quitter et la reprendre exactement ici.")
+                        Text(session.mode.isMultiplayer
+                             ? L("À deux, la partie continue pendant ce menu.")
+                             : L("La partie est sauvegardée : tu peux quitter et la reprendre exactement ici."))
                             .font(.rounded(12, .medium))
                             .foregroundStyle(.white.opacity(0.6))
                             .multilineTextAlignment(.center)
@@ -154,6 +158,10 @@ struct ResultOverlay: View {
         if session.mode == .survival {
             return L("Vagues repoussées : %lld", result.wavesCleared)
         }
+        if session.mode.isMultiplayer && !result.victory && result.crystalPercent > 0 {
+            return L("La citadelle alliée est tombée.")
+        }
+        if case .duel = session.mode, result.victory { return L("Ton adversaire est tombé.") }
         return result.victory ? L("Le cristal est sauvé.") : L("Le cristal s’est éteint.")
     }
 
@@ -172,7 +180,7 @@ struct ResultOverlay: View {
                         .font(.rounded(34, .heavy))
                         .foregroundStyle(result.victory ? Palette.gold : Palette.coral)
                     Text(subtitle).font(.rounded(16, .semibold)).foregroundStyle(.white)
-                    if result.victory {
+                    if result.victory && result.stars > 0 {
                         HStack(spacing: 8) {
                             ForEach(0..<3, id: \.self) { i in
                                 Image(systemName: i < result.stars ? "star.fill" : "star")
@@ -189,7 +197,7 @@ struct ResultOverlay: View {
                     if result.isBest {
                         Label("Nouveau record !", systemImage: "trophy.fill")
                             .font(.rounded(15)).foregroundStyle(Palette.gold)
-                    } else {
+                    } else if !session.mode.isMultiplayer {
                         Text(L("Record : %lld", result.best))
                             .font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.7))
                     }
@@ -212,12 +220,21 @@ struct ResultOverlay: View {
                         }
                         .buttonStyle(BastionButtonStyle(kind: .primary, height: 50))
                     }
-                    Button {
-                        router.play(.new(session.mode))
-                    } label: {
-                        Label("Rejouer", systemImage: "arrow.counterclockwise")
+                    if session.mode.isMultiplayer {
+                        Button {
+                            router.go(.multiplayer)
+                        } label: {
+                            Label("Nouvelle partie à deux", systemImage: "person.2.fill")
+                        }
+                        .buttonStyle(BastionButtonStyle(kind: .primary, height: 46))
+                    } else {
+                        Button {
+                            router.play(.new(session.mode))
+                        } label: {
+                            Label("Rejouer", systemImage: "arrow.counterclockwise")
+                        }
+                        .buttonStyle(BastionButtonStyle(kind: nextLevel == nil ? .primary : .secondary, height: 46))
                     }
-                    .buttonStyle(BastionButtonStyle(kind: nextLevel == nil ? .primary : .secondary, height: 46))
                     Button {
                         router.go(.menu)
                     } label: {

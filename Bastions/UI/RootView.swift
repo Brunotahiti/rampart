@@ -6,7 +6,7 @@ enum GameLaunch: Hashable {
 }
 
 enum Screen: Equatable {
-    case splash, menu, campaign, upgrades, settings, help
+    case splash, menu, campaign, upgrades, settings, help, multiplayer
     /// Le jeton force la recréation de l'écran de jeu à chaque nouvelle partie.
     case game(GameLaunch, Int)
 }
@@ -18,6 +18,11 @@ final class AppRouter: ObservableObject {
     func go(_ screen: Screen) {
         AudioManager.shared.play(.tap)
         if case .game = screen {} else { AudioManager.shared.setTheme(.calm) }
+        // Quitter le jeu ou la salle d'attente met fin à la liaison avec l'autre joueur.
+        switch screen {
+        case .game, .multiplayer: break
+        default: MultiplayerService.shared.leave()
+        }
         withAnimation(.easeInOut(duration: 0.3)) {
             self.screen = screen
         }
@@ -98,6 +103,8 @@ struct RootView: View {
                 SettingsView().transition(.opacity.combined(with: .move(edge: .trailing)))
             case .help:
                 HelpView().transition(.opacity.combined(with: .move(edge: .trailing)))
+            case .multiplayer:
+                MultiplayerView().transition(.opacity.combined(with: .move(edge: .trailing)))
             case .game(let launch, let token):
                 GameView(launch: launch).id(token).transition(.opacity)
             }
@@ -116,6 +123,7 @@ struct RootView: View {
         case "upgrades": router.screen = .upgrades
         case "settings": router.screen = .settings
         case "help": router.screen = .help
+        case "multiplayer": router.screen = .multiplayer
         case "resume": router.screen = .game(.resume, 0)
         case "survival": router.screen = .game(.new(.survival), 0)
         case "daily": router.screen = .game(.new(.daily(LevelCatalog.todayKey())), 0)

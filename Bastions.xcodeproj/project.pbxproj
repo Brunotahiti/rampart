@@ -31,10 +31,12 @@
 		AA355F1F6005213AC2839DF4 /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28EBB45F050E90E66AE6D03C /* SplashView.swift */; };
 		CAB9628FD34FCF03FC4E985B /* LevelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21058988721682ACD0B3E9E5 /* LevelCatalog.swift */; };
 		CDA93BE3B4B44E3DA7C9B99C /* Grid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 288269B83A8299A4E6A6302B /* Grid.swift */; };
+		CF9796DE811D63C38A48D3BF /* MultiplayerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D0A0F23775323E746309D5D /* MultiplayerService.swift */; };
 		D8D91F79A40A9EB33636F88E /* ProgressStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52D875C7282EF3A6DC95609 /* ProgressStore.swift */; };
 		D9F90D6A8C2556EB2AB61993 /* Piece.swift in Sources */ = {isa = PBXBuildFile; fileRef = 722B0CA9406A2CBD388E3692 /* Piece.swift */; };
 		E08E2593868459FD330D088A /* Backdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F857481326BB04D78B9E060 /* Backdrop.swift */; };
 		E4976AF4E3C8E5A6FA94292F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9785D6A37CC47E3F6719DA98 /* PrivacyInfo.xcprivacy */; };
+		E5FDC351CEA0C0D5C4D8AB55 /* MultiplayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E30F77DBD8D3F3E91BBABB1 /* MultiplayerView.swift */; };
 		EBDDB3326B1481A0BA3B321D /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 332108D1974548D5F9E6E525 /* Haptics.swift */; };
 		ED949DBB2AE61956392E5A09 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2730C7B63EEA5F28484C8A49 /* Theme.swift */; };
 		F74A81481A6BC2D640427896 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 356AC7723C3405C15FDF5BFA /* Localizable.strings */; };
@@ -50,9 +52,11 @@
 		28EBB45F050E90E66AE6D03C /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
 		332108D1974548D5F9E6E525 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		35E6A6DE42DFB389DC9FCE86 /* Bastions.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Bastions.entitlements; sourceTree = "<group>"; };
+		3D0A0F23775323E746309D5D /* MultiplayerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiplayerService.swift; sourceTree = "<group>"; };
 		4140492EB6F2A39D4FF4576C /* GameSession+Siege.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GameSession+Siege.swift"; sourceTree = "<group>"; };
 		4F7830DF486154AC4BDB897D /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		4F9FF70391F8D5D65EF479A3 /* GameOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameOverlays.swift; sourceTree = "<group>"; };
+		5E30F77DBD8D3F3E91BBABB1 /* MultiplayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiplayerView.swift; sourceTree = "<group>"; };
 		5E3371C07B7B3A663C928F5D /* EntityNodes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntityNodes.swift; sourceTree = "<group>"; };
 		638FC3045E060DCEB2D56AB9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		640F40630A95BB757B4409FD /* Bastions.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Bastions.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -70,6 +74,7 @@
 		A55AC23B5BF2E1AE38AE6CEB /* UpgradesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpgradesView.swift; sourceTree = "<group>"; };
 		B0F6460DD67E895C9617EEB2 /* Upgrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Upgrade.swift; sourceTree = "<group>"; };
 		B8FBEC8834278E79AB0BF5B2 /* GameCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCenter.swift; sourceTree = "<group>"; };
+		D04446E94B74103E88439F31 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D2DE9A2C42B284C03F983E01 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		E387187829A7149D86FD8F46 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		F1AD6902AE74BB40D39FF4BC /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -83,6 +88,7 @@
 			children = (
 				7A5422C1DA4A50E0B80BEEF7 /* Assets.xcassets */,
 				35E6A6DE42DFB389DC9FCE86 /* Bastions.entitlements */,
+				D04446E94B74103E88439F31 /* Info.plist */,
 				9785D6A37CC47E3F6719DA98 /* PrivacyInfo.xcprivacy */,
 				72720502A330C524D394FA8D /* Game */,
 				D32FE6841E2BD537C153F0B0 /* Models */,
@@ -101,6 +107,7 @@
 				B8FBEC8834278E79AB0BF5B2 /* GameCenter.swift */,
 				332108D1974548D5F9E6E525 /* Haptics.swift */,
 				69772EF4488A78EE000D8D63 /* Localization.swift */,
+				3D0A0F23775323E746309D5D /* MultiplayerService.swift */,
 				F52D875C7282EF3A6DC95609 /* ProgressStore.swift */,
 			);
 			path = Services;
@@ -113,6 +120,7 @@
 				4F9FF70391F8D5D65EF479A3 /* GameOverlays.swift */,
 				4F7830DF486154AC4BDB897D /* GameView.swift */,
 				6B22793A6F0FF593AED1CD16 /* MainMenuView.swift */,
+				5E30F77DBD8D3F3E91BBABB1 /* MultiplayerView.swift */,
 				E387187829A7149D86FD8F46 /* RootView.swift */,
 				638FC3045E060DCEB2D56AB9 /* SettingsView.swift */,
 				28EBB45F050E90E66AE6D03C /* SplashView.swift */,
@@ -274,6 +282,8 @@
 				CAB9628FD34FCF03FC4E985B /* LevelCatalog.swift in Sources */,
 				069E444800858C6287133E13 /* Localization.swift in Sources */,
 				3F3AFA2833DF139D286AD6A8 /* MainMenuView.swift in Sources */,
+				CF9796DE811D63C38A48D3BF /* MultiplayerService.swift in Sources */,
+				E5FDC351CEA0C0D5C4D8AB55 /* MultiplayerView.swift in Sources */,
 				D9F90D6A8C2556EB2AB61993 /* Piece.swift in Sources */,
 				D8D91F79A40A9EB33636F88E /* ProgressStore.swift in Sources */,
 				4936AED95B64A54E0ED26D03 /* RootView.swift in Sources */,
@@ -364,14 +374,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Bastions;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.strategy-games";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				INFOPLIST_KEY_UIStatusBarHidden = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_FILE = Bastions/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -456,14 +459,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Bastions;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.strategy-games";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				INFOPLIST_KEY_UIStatusBarHidden = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_FILE = Bastions/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
