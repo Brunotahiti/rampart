@@ -87,9 +87,10 @@ dans App Store Connect, ajoute la langue « Anglais » à la fiche et glisse-y l
 L'aperçu vidéo, lui, montre l'interface en français.
 
 L'en-tête et l'image des résultats de recherche sont des illustrations générées avec
-Higgsfield à partir de `higgsfield/keyart.png`, sans texte, donc valables pour toutes les
-langues. La citadelle est placée au centre, dans la zone sûre indiquée par Apple ; vérifie le
-cadrage avec le bouton « Aperçu » d'App Store Connect.
+Higgsfield à partir de `higgsfield/keyart.png`. Elles portent le titre français « Bastions —
+L'Ère des sièges » : pour la fiche anglaise, il faudra une variante « The Age of Sieges ».
+La citadelle et le titre sont placés au centre, dans la zone sûre indiquée par Apple ; vérifie
+le cadrage avec le bouton « Aperçu » d'App Store Connect.
 
 La vidéo `higgsfield/intro.mp4` est une cinématique générée : elle sert d'intro dans le jeu
 et de matériel promotionnel, pas d'aperçu App Store.
