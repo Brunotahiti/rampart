@@ -73,6 +73,7 @@ les textes d'autorisation sont dans `project.yml`.
 | Élément | Emplacement | Format |
 | --- | --- | --- |
 | Captures iPhone 6,9" (FR) | `iPhone-6.9-pouces/` | 2868×1320, sans transparence |
+| Captures iPhone 6,3" (FR et EN) | `iPhone-6.3-pouces/`, `en/iPhone-6.3-pouces/` | 2622×1206, redimensionnées depuis les 6,9" |
 | Captures iPad 13" (FR) | `iPad-13-pouces/` | 2752×2064, sans transparence |
 | Captures iPhone 6,9" (EN) | `en/iPhone-6.9-pouces/` | 2868×1320, sans transparence |
 | Captures iPad 13" (EN) | `en/iPad-13-pouces/` | 2064×2752 (portrait), sans transparence |
