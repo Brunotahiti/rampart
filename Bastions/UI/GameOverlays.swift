@@ -8,16 +8,17 @@ private struct Dimmer: View {
 
 struct UpgradeChoiceOverlay: View {
     @ObservedObject var session: GameSession
+    @Environment(\.isNarrow) private var narrow
 
     var body: some View {
         ZStack {
             Dimmer()
             VStack(spacing: 14) {
                 Text("Vague repoussée !")
-                    .font(.rounded(28, .heavy)).foregroundStyle(Palette.gold)
+                    .font(.rounded(narrow ? 24 : 28, .heavy)).foregroundStyle(Palette.gold)
                 Text("Choisis une amélioration pour la suite de la partie")
                     .font(.rounded(16, .semibold)).foregroundStyle(.white)
-                HStack(spacing: 12) {
+                HStack(spacing: narrow ? 8 : 12) {
                     ForEach(session.upgradeChoices) { kind in
                         Button {
                             session.chooseUpgrade(kind)
@@ -27,8 +28,10 @@ struct UpgradeChoiceOverlay: View {
                                     .font(.system(size: 30, weight: .bold))
                                     .foregroundStyle(kind.tint)
                                 Text(kind.title)
-                                    .font(.rounded(17)).foregroundStyle(.white)
+                                    .font(.rounded(narrow ? 15 : 17)).foregroundStyle(.white)
                                     .multilineTextAlignment(.center)
+                                    .lineLimit(2)
+                                    .minimumScaleFactor(0.8)
                                 Text(kind.summary)
                                     .font(.rounded(13, .medium))
                                     .foregroundStyle(.white.opacity(0.85))
@@ -37,7 +40,7 @@ struct UpgradeChoiceOverlay: View {
                                 Text("Niveau \(session.upgrades[kind]) → \(session.upgrades[kind] + 1)")
                                     .font(.rounded(13)).foregroundStyle(kind.tint)
                             }
-                            .padding(14)
+                            .padding(narrow ? 9 : 14)
                             .frame(maxWidth: 230)
                             .frame(height: 210)
                             .panel()
@@ -47,7 +50,7 @@ struct UpgradeChoiceOverlay: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(narrow ? 10 : 20)
         }
     }
 }
@@ -64,6 +67,7 @@ struct PressScaleStyle: ButtonStyle {
 struct PauseOverlay: View {
     @ObservedObject var session: GameSession
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.isNarrow) private var narrow
     @State private var showHelp = false
 
     var body: some View {
@@ -118,7 +122,7 @@ struct PauseOverlay: View {
                             .foregroundStyle(.white.opacity(0.6))
                             .multilineTextAlignment(.center)
                     }
-                    .frame(width: 240)
+                    .frame(width: narrow ? 200 : 240)
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Réglages").font(.rounded(20)).foregroundStyle(.white)
@@ -126,9 +130,9 @@ struct PauseOverlay: View {
                     }
                     .frame(maxWidth: 420)
                 }
-                .padding(18)
+                .padding(narrow ? 12 : 18)
                 .panel(radius: 22)
-                .padding(12)
+                .padding(narrow ? 6 : 12)
             }
         }
     }
@@ -138,6 +142,7 @@ struct ResultOverlay: View {
     @ObservedObject var session: GameSession
     let result: GameResult
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.isNarrow) private var narrow
     @State private var starsShown = 0
 
     private var title: String {
@@ -220,9 +225,9 @@ struct ResultOverlay: View {
                     }
                     .buttonStyle(BastionButtonStyle(kind: .quiet, height: 46))
                 }
-                .frame(width: 280)
+                .frame(width: narrow ? 236 : 280)
             }
-            .padding(22)
+            .padding(narrow ? 14 : 22)
             .frame(maxWidth: 680)
             .panel(radius: 24)
             .padding(12)

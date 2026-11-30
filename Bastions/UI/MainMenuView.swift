@@ -16,15 +16,16 @@ struct MainMenuView: View {
             let large = geo.size.height > 600
             ZStack {
                 SkyBackground()
-                HStack(spacing: large ? 60 : 28) {
+                HStack(spacing: large ? 60 : (geo.size.width < 760 ? 12 : 28)) {
                     VStack(spacing: 16) {
-                        LogoView(scale: large ? 1.5 : 0.95)
+                        LogoView(scale: large ? 1.5 : (geo.size.width < 760 ? 0.72 : 0.95))
                         HStack(spacing: 10) {
-                            ShardChip(text: "\(store.data.shards) éclats")
+                            ShardChip(text: geo.size.width < 760 ? "\(store.data.shards)" : "\(store.data.shards) éclats")
                             HStack(spacing: 6) {
-                                Image(systemName: "star.fill").foregroundStyle(Palette.gold)
+                                Image(systemName: "star.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.gold)
                                 Text("\(store.totalStars)/\(LevelCatalog.campaign.count * 3)")
                                     .font(.rounded(17)).foregroundStyle(.white)
+                                    .lineLimit(1).fixedSize()
                             }
                             .padding(.horizontal, 14)
                             .frame(height: 40)
@@ -69,7 +70,7 @@ struct MainMenuView: View {
                                      tint: Palette.mist) { router.go(.help) }
                         }
                     }
-                    .frame(width: min(geo.size.width * 0.5, 520))
+                    .frame(width: min(geo.size.width * (geo.size.width < 760 ? 0.56 : 0.5), 520))
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)
@@ -79,6 +80,7 @@ struct MainMenuView: View {
 }
 
 struct MenuTile: View {
+    @Environment(\.isNarrow) private var narrow
     let icon: String
     let title: String
     let subtitle: String
@@ -94,7 +96,10 @@ struct MenuTile: View {
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.rounded(16))
-                    Text(subtitle).font(.rounded(13, .medium)).opacity(0.7)
+                    // En fenêtre étroite, le sous-titre ne tient pas sans devenir illisible.
+                    if !narrow {
+                        Text(subtitle).font(.rounded(13, .medium)).opacity(0.7)
+                    }
                 }
                 Spacer(minLength: 0)
             }

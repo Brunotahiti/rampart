@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Commandes de réglage, partagées par l'écran Réglages et le menu de pause.
 struct SettingsControls: View {
+    @Environment(\.isNarrow) private var narrow
     @EnvironmentObject private var store: ProgressStore
 
     var body: some View {
@@ -23,7 +24,9 @@ struct SettingsControls: View {
     private func slider(_ title: String, icon: String, value: Binding<Double>) -> some View {
         HStack(spacing: 12) {
             Label(title, systemImage: icon)
-                .frame(width: 170, alignment: .leading)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(width: narrow ? 138 : 170, alignment: .leading)
             Slider(value: value, in: 0...1)
             Text("\(Int((value.wrappedValue * 100).rounded())) %")
                 .frame(width: 54, alignment: .trailing)

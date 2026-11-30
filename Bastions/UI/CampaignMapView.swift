@@ -4,6 +4,7 @@ struct CampaignMapView: View {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var store: ProgressStore
     @State private var selected = 0
+    @Environment(\.isNarrow) private var narrow
 
     private let spacing: CGFloat = 150
     private let sidePadding: CGFloat = 24
@@ -56,7 +57,7 @@ struct CampaignMapView: View {
                     .panel()
 
                     LevelCard(index: selected)
-                        .frame(width: 270)
+                        .frame(width: narrow ? 230 : 270)
                 }
             }
             .padding(.horizontal, 20)

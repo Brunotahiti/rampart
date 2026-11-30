@@ -57,6 +57,16 @@ struct RootView: View {
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
+        GeometryReader { geo in
+            content
+                .environment(\.isNarrow, geo.size.width < 760)
+        }
+        #if DEBUG
+        .onAppear(perform: applyDebugArguments)
+        #endif
+    }
+
+    private var content: some View {
         ZStack {
             Palette.night.ignoresSafeArea()
             switch router.screen {
@@ -76,9 +86,6 @@ struct RootView: View {
                 GameView(launch: launch).id(token).transition(.opacity)
             }
         }
-        #if DEBUG
-        .onAppear(perform: applyDebugArguments)
-        #endif
     }
 
     #if DEBUG

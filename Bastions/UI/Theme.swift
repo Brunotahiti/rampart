@@ -10,6 +10,19 @@ extension Color {
     }
 }
 
+/// Vrai quand la fenêtre est étroite en paysage (iPhone Duo replié, petits iPhone) :
+/// les écrans resserrent alors leurs colonnes et leurs textes.
+private struct NarrowLayoutKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var isNarrow: Bool {
+        get { self[NarrowLayoutKey.self] }
+        set { self[NarrowLayoutKey.self] = newValue }
+    }
+}
+
 enum Palette {
     static let night = Color(hex: 0x0B1030)
     static let deep = Color(hex: 0x1A2260)
@@ -221,11 +234,15 @@ struct LogoView: View {
             Text("BASTIONS")
                 .font(.system(size: 46 * scale, weight: .black, design: .rounded))
                 .tracking(6 * scale)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(LinearGradient(colors: [Color(hex: 0xFFE9B0), Palette.gold], startPoint: .top, endPoint: .bottom))
                 .shadow(color: .black.opacity(0.5), radius: 6, y: 4)
             Text("L’ÈRE DES SIÈGES")
                 .font(.rounded(15 * scale))
                 .tracking(5 * scale)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(Palette.turquoise)
         }
     }
@@ -263,8 +280,8 @@ struct ShardChip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: icon).foregroundStyle(tint)
-            Text(text).font(.rounded(17)).foregroundStyle(.white)
+            Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(tint)
+            Text(text).font(.rounded(17)).foregroundStyle(.white).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 14)
         .frame(height: 40)

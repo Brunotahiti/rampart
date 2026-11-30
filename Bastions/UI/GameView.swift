@@ -94,13 +94,15 @@ private struct GameScreen: View {
     var body: some View {
         GeometryReader { geo in
             let large = geo.size.height > 600
-            let panelWidth: CGFloat = large ? 200 : 152
+            let narrow = geo.size.width < 760
+            // Trois gabarits : large (iPad, Duo déplié), étroit (Duo replié), standard (iPhone).
+            let panelWidth: CGFloat = large ? 200 : (narrow ? 134 : 152)
             ZStack {
                 SpriteView(scene: scene, preferredFramesPerSecond: 60)
                     .ignoresSafeArea()
 
                 VStack(spacing: 8) {
-                    TopBar(session: session)
+                    TopBar(session: session, narrow: narrow)
                     HStack(alignment: .top, spacing: 0) {
                         Spacer(minLength: 0)
                         SidePanel(session: session, large: large)
@@ -165,6 +167,7 @@ private struct GameScreen: View {
             .animation(.spring(response: 0.4, dampingFraction: 0.75), value: bannerShown)
             .onAppear { applyInsets(geo, panelWidth) }
             .onChange(of: geo.size) { _, _ in applyInsets(geo, panelWidth) }
+            .onChange(of: geo.safeAreaInsets) { _, _ in applyInsets(geo, panelWidth) }
         }
         .task(id: session.banner?.id) {
             guard session.banner != nil else { return }
@@ -182,9 +185,9 @@ private struct GameScreen: View {
         let safe = geo.safeAreaInsets
         scene.insets = UIEdgeInsets(
             top: safe.top + 58,
-            left: safe.leading + 8,
+            left: safe.leading + (geo.size.width < 760 ? 2 : 8),
             bottom: safe.bottom + 6,
-            right: safe.trailing + panelWidth + 16
+            right: safe.trailing + panelWidth + (geo.size.width < 760 ? 12 : 16)
         )
     }
 }
@@ -193,6 +196,7 @@ private struct GameScreen: View {
 
 private struct TopBar: View {
     @ObservedObject var session: GameSession
+    var narrow = false
 
     private var phaseTitle: String {
         switch session.phase {
@@ -212,7 +216,7 @@ private struct TopBar: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: narrow ? 8 : 12) {
             Button {
                 AudioManager.shared.play(.tap)
                 session.paused = true
@@ -223,21 +227,25 @@ private struct TopBar: View {
             .frame(width: 52)
 
             VStack(alignment: .leading, spacing: 0) {
-                Text(phaseTitle).font(.rounded(16)).foregroundStyle(.white)
+                Text(phaseTitle).font(.rounded(narrow ? 14 : 16)).foregroundStyle(.white)
                 Text(waveText).font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.7))
             }
+            .lineLimit(1)
+            .fixedSize()
 
             HStack(spacing: 5) {
                 Image(systemName: "timer")
                 Text("\(session.secondsLeft) s").monospacedDigit()
             }
-            .font(.rounded(18))
+            .font(.rounded(narrow ? 16 : 18))
             .foregroundStyle(session.secondsLeft <= 5 ? Palette.coral : .white)
+            .fixedSize()
 
             Spacer(minLength: 4)
 
             HStack(spacing: 6) {
                 Image(systemName: session.shieldActive ? "shield.lefthalf.filled" : "diamond.fill")
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Palette.turquoise)
                 GeometryReader { bar in
                     ZStack(alignment: .leading) {
@@ -248,21 +256,22 @@ private struct TopBar: View {
                             .frame(width: max(6, bar.size.width * CGFloat(session.crystalHP) / CGFloat(GameSession.crystalMaxHP)))
                     }
                 }
-                .frame(width: 96, height: 10)
+                .frame(width: narrow ? 54 : 96, height: 10)
                 Text("\(session.crystalHP)").font(.rounded(16)).monospacedDigit().foregroundStyle(.white)
                     .fixedSize()
             }
             .animation(.easeOut(duration: 0.25), value: session.crystalHP)
 
-            WindBadge(strength: session.windStrength, angle: session.windAngle)
+            WindBadge(strength: session.windStrength, angle: session.windAngle, narrow: narrow)
 
             HStack(spacing: 5) {
                 Image(systemName: "trophy.fill").foregroundStyle(Palette.gold)
                 Text("\(session.score)").monospacedDigit().foregroundStyle(.white)
             }
-            .font(.rounded(16))
+            .font(.rounded(narrow ? 15 : 16))
+            .fixedSize()
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, narrow ? 6 : 10)
         .frame(height: 48)
         .panel(radius: 16)
     }
@@ -271,12 +280,13 @@ private struct TopBar: View {
 private struct WindBadge: View {
     let strength: Int
     let angle: Double
+    var narrow = false
 
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: "wind").foregroundStyle(Palette.mist)
             if strength == 0 {
-                Text("Calme")
+                Text(narrow ? "0" : "Calme")
             } else {
                 // SwiftUI a l'axe y vers le bas, d'où l'angle inversé par rapport au plateau.
                 Image(systemName: "arrow.right")
@@ -287,6 +297,8 @@ private struct WindBadge: View {
         }
         .font(.rounded(15))
         .foregroundStyle(.white)
+        .lineLimit(1)
+        .fixedSize()
     }
 }
 
@@ -341,7 +353,7 @@ private struct SidePanel: View {
             } label: {
                 VStack(spacing: 1) {
                     Image(systemName: "rotate.right.fill").font(.system(size: 17, weight: .bold))
-                    Text("Pivoter").font(.rounded(12))
+                    Text("Pivoter").font(.rounded(12)).fixedSize()
                 }
             }
             .buttonStyle(BastionButtonStyle(kind: .secondary, height: 48))
@@ -350,7 +362,7 @@ private struct SidePanel: View {
             } label: {
                 VStack(spacing: 1) {
                     Image(systemName: "arrow.uturn.backward").font(.system(size: 17, weight: .bold))
-                    Text("Annuler").font(.rounded(12))
+                    Text("Annuler").font(.rounded(12)).fixedSize()
                 }
             }
             .buttonStyle(BastionButtonStyle(kind: .secondary, height: 48))

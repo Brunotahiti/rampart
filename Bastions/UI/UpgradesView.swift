@@ -14,6 +14,7 @@ extension UpgradeKind {
 }
 
 struct UpgradesView: View {
+    @Environment(\.isNarrow) private var narrow
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var store: ProgressStore
 
@@ -23,7 +24,7 @@ struct UpgradesView: View {
             VStack(spacing: 10) {
                 ScreenHeader(title: "Améliorations", trailing: "\(store.data.shards) éclats") { router.go(.menu) }
                 ScrollView {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: narrow ? 2 : 3), spacing: 12) {
                         ForEach(UpgradeKind.allCases) { kind in
                             UpgradeCard(kind: kind)
                         }
