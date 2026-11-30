@@ -103,4 +103,7 @@ and pick an upgrade.
 **Mots-clés (FR)** : stratégie,forteresse,rempart,siège,canon,défense,puzzle,château,tour
 **Keywords (EN)** : strategy,fortress,rampart,siege,cannon,defense,puzzle,castle,tower
 
+**Prix** : 2,99 € en achat unique (palier à choisir dans App Store Connect, rubrique
+« Tarifs et disponibilité »). Lancement possible à 1,99 € la première semaine.
+
 **Catégorie** : Jeux → Stratégie. **Classification d'âge** : violence fantastique légère.
