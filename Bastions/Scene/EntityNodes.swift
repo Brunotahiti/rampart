@@ -26,10 +26,21 @@ final class EnemyNode: SKNode {
         body.color = .white
         addChild(body)
 
-        barBack.position = CGPoint(x: 0, y: 28)
+        let barY: CGFloat = enemy.kind == .colossus ? 52 : 28
+        if enemy.kind == .colossus {
+            barBack.size = CGSize(width: 62, height: 7)
+            barFill.size = CGSize(width: 60, height: 5)
+        }
+        barBack.position = CGPoint(x: 0, y: barY)
         barBack.zPosition = 2
         barFill.anchorPoint = CGPoint(x: 0, y: 0.5)
-        barFill.position = CGPoint(x: -15, y: 28)
+        barFill.position = CGPoint(x: -barFill.size.width / 2, y: barY)
+        if ProgressStore.shared.data.settings.colorCues ?? false {
+            let cue = SKSpriteNode(texture: Art.cue, size: CGSize(width: 14, height: 12))
+            cue.position = CGPoint(x: 0, y: barY + 12)
+            cue.zPosition = 4
+            addChild(cue)
+        }
         barFill.zPosition = 3
         addChild(barBack)
         addChild(barFill)
@@ -45,7 +56,7 @@ final class EnemyNode: SKNode {
 
     func sync(_ enemy: Enemy, cellSize: CGFloat) {
         position = CGPoint(x: enemy.pos.x * cellSize, y: enemy.pos.y * cellSize)
-        if kind == .ram { body.zRotation = enemy.heading }
+        if kind == .ram || kind == .sapper { body.zRotation = enemy.heading }
         body.colorBlendFactor = enemy.flash > 0 ? 0.8 : 0
         body.blendMode = enemy.flash > 0 ? .add : .alpha
         let ratio = CGFloat(max(enemy.hp, 0)) / CGFloat(max(enemy.maxHP, 1))
@@ -130,6 +141,13 @@ final class ProjectileNode: SKNode {
         body.addChild(halo)
         body.addChild(core)
         if kind == .fragment { body.setScale(0.7) }
+        if !kind.isPlayer && (ProgressStore.shared.data.settings.colorCues ?? false) {
+            // Repère de forme : les tirs ennemis portent un anneau, pas ceux du joueur.
+            let ring = SKSpriteNode(texture: Art.ring, size: CGSize(width: 26, height: 26))
+            ring.color = .white
+            ring.colorBlendFactor = 1
+            body.addChild(ring)
+        }
         addChild(body)
     }
 

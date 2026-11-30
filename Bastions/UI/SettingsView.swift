@@ -15,6 +15,34 @@ struct SettingsControls: View {
             Toggle(isOn: $store.data.settings.reduceEffects) {
                 Label("Réduire les effets visuels", systemImage: "sparkles")
             }
+            HStack(spacing: 12) {
+                Label("Difficulté", systemImage: "flame.fill")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: narrow ? 138 : 170, alignment: .leading)
+                Picker("Difficulté", selection: Binding(
+                    get: { store.data.settings.difficulty ?? 1 },
+                    set: { store.data.settings.difficulty = $0 }
+                )) {
+                    Text("Facile").tag(0)
+                    Text("Normal").tag(1)
+                    Text("Difficile").tag(2)
+                }
+                .pickerStyle(.segmented)
+            }
+            .frame(minHeight: 44)
+            Toggle(isOn: Binding(
+                get: { store.data.settings.largeUI ?? false },
+                set: { store.data.settings.largeUI = $0 }
+            )) {
+                Label("Interface agrandie", systemImage: "textformat.size")
+            }
+            Toggle(isOn: Binding(
+                get: { store.data.settings.colorCues ?? false },
+                set: { store.data.settings.colorCues = $0 }
+            )) {
+                Label("Repères visuels (daltonisme)", systemImage: "eye.fill")
+            }
             Toggle(isOn: Binding(
                 get: { store.data.settings.gameCenter ?? false },
                 set: { enabled in
@@ -114,6 +142,10 @@ struct HelpContent: View {
          "Après chaque vague, choisis une amélioration, puis rebouche les brèches avec des pièces et répare les murs fissurés au marteau."),
         ("exclamationmark.triangle.fill", Palette.coral, "Ennemis",
          "La catapulte brise les murs, la baliste vise tes canons, le bélier fonce vers les brèches et le dirigeable bombarde l’arrière de l’enceinte."),
+        ("bolt.shield.fill", Palette.coral, "Sapeurs et Colosse",
+         "Le sapeur court se faire sauter contre ton rempart : abats-le avant. Le Colosse, forteresse volante, tire par salves et largue des béliers."),
+        ("gamecontroller.fill", Palette.mist, "Manette et clavier",
+         "Stick ou flèches pour le curseur, A ou Espace pour valider, X ou R pour pivoter, B ou Z pour annuler, R1 ou Tab pour changer de canon."),
         ("diamond.fill", Palette.turquoise, "Défaite",
          "Une brèche expose le cristal aux tirs. S’il tombe à zéro, la citadelle est perdue.")
     ]

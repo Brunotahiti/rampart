@@ -1,7 +1,7 @@
 import Foundation
 
 enum PieceShape: String, Codable, CaseIterable {
-    case dot, duo, bar3, corner, bar4, hook, crook, tee, zig, arch
+    case dot, duo, bar3, corner, bar4, hook, crook, tee, zig, arch, plus, stair
 
     var base: [(Int, Int)] {
         switch self {
@@ -15,6 +15,8 @@ enum PieceShape: String, Codable, CaseIterable {
         case .tee: return [(0, 0), (1, 0), (2, 0), (1, 1)]
         case .zig: return [(0, 0), (1, 0), (1, 1), (2, 1)]
         case .arch: return [(0, 0), (2, 0), (0, 1), (1, 1), (2, 1)]
+        case .plus: return [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2)]
+        case .stair: return [(0, 0), (1, 0), (1, 1), (2, 1), (2, 2)]
         }
     }
 
@@ -23,7 +25,7 @@ enum PieceShape: String, Codable, CaseIterable {
         switch self {
         case .dot, .duo, .bar3, .corner: return 0
         case .bar4, .hook, .crook: return 1
-        case .tee, .zig, .arch: return 2
+        case .tee, .zig, .arch, .plus, .stair: return 2
         }
     }
 }

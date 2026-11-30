@@ -231,7 +231,51 @@ enum Art {
         case .ballista: return ballista(armored)
         case .ram: return ram(armored)
         case .airship: return airship(armored)
+        case .sapper: return sapper
+        case .colossus: return colossus
         }
+    }
+
+    /// Repère de forme ajouté aux ennemis quand l'option « repères visuels » est active :
+    /// l'ennemi ne se reconnaît alors plus seulement à sa couleur.
+    static let cue = texture("cue", size: CGSize(width: 16, height: 14)) { _, _ in
+        let triangle = polyline([(8, 13), (1, 1), (15, 1)], closed: true)
+        UIColor.white.setFill()
+        triangle.fill()
+        stroke(triangle, 0x0B1030, 1.5)
+    }
+
+    private static let sapper = texture("sapper", size: CGSize(width: 36, height: 36)) { ctx, _ in
+        let body = UIBezierPath(ovalIn: CGRect(x: 5, y: 7, width: 24, height: 24))
+        fill(ctx, body, [0x5A4A66, 0x1E1830], from: CGPoint(x: 0, y: 7), to: CGPoint(x: 0, y: 31))
+        ctx.saveGState()
+        body.addClip()
+        UIColor(hex: 0xFF6B5E).setFill()
+        UIBezierPath(rect: CGRect(x: 5, y: 16, width: 24, height: 6)).fill()
+        ctx.restoreGState()
+        stroke(body, 0x0B1030, 1.5)
+        stroke(polyline([(24, 9), (29, 4)]), 0xE0B07A, 2)
+        UIColor(hex: 0xFFD772).setFill()
+        UIBezierPath(ovalIn: CGRect(x: 27, y: 1, width: 7, height: 7)).fill()
+    }
+
+    private static let colossus = texture("colossus", size: CGSize(width: 88, height: 88)) { ctx, _ in
+        let hull = polyline([(26, 4), (62, 4), (84, 26), (84, 62), (62, 84), (26, 84), (4, 62), (4, 26)], closed: true)
+        fill(ctx, hull, [0x6A6480, 0x24213A], from: CGPoint(x: 0, y: 4), to: CGPoint(x: 0, y: 84))
+        stroke(hull, 0x0B1030, 2.5)
+        stroke(UIBezierPath(ovalIn: CGRect(x: 20, y: 20, width: 48, height: 48)), 0xF5B94A, 3)
+        UIColor(hex: 0x0B1030).setFill()
+        UIBezierPath(ovalIn: CGRect(x: 32, y: 32, width: 24, height: 24)).fill()
+        UIColor(hex: 0xFF6B5E).setFill()
+        UIBezierPath(ovalIn: CGRect(x: 38, y: 38, width: 12, height: 12)).fill()
+        for turret in [CGPoint(x: 22, y: 22), CGPoint(x: 66, y: 22), CGPoint(x: 22, y: 66), CGPoint(x: 66, y: 66)] {
+            let disc = UIBezierPath(ovalIn: CGRect(x: turret.x - 7, y: turret.y - 7, width: 14, height: 14))
+            UIColor(hex: 0xFF6B5E).setFill()
+            disc.fill()
+            stroke(disc, 0x0B1030, 1.5)
+        }
+        UIColor(hex: 0xFF6B5E).setFill()
+        polyline([(4, 40), (-0, 44), (4, 48)], closed: true).fill()
     }
 
     private static func plating(_ rect: CGRect) {

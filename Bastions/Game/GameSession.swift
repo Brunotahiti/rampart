@@ -44,6 +44,27 @@ struct GameResult {
     var isBest: Bool
 }
 
+/// État diffusé par l'hôte en citadelle commune, une dizaine de fois par seconde.
+struct SharedState: Codable {
+    var phase: GamePhase
+    var timeRemaining: Double
+    var waveIndex: Int
+    var crystalHP: Int
+    var score: Int
+    var walls: [Cell: Int]
+    var cannons: [Cannon]
+    var enemies: [Enemy]
+    var projectiles: [Projectile]
+    var wind: CGVector
+    var shieldTime: Double
+    var levels: [UpgradeKind: Int]
+    var events: [GameEvent]
+    var pending: Int
+    var destroyed: Int
+    var spawned: Int
+    var wavesCleared: Int
+}
+
 private struct BuildSnapshot {
     var walls: [Cell: Int]
     var current: Piece
@@ -128,6 +149,16 @@ final class GameSession: ObservableObject {
     var enemiesSpawned = 0
     var wavesCleared = 0
 
+    let tuning: Tuning
+    var bossesDestroyed = 0
+    var remotePending = 0
+    private var snapshotTimer = 0.0
+    private var netEvents: [GameEvent] = []
+
+    /// Citadelle commune : l'hôte simule, l'invité affiche et envoie ses actions.
+    var isReplica: Bool { mode.isShared && !net.isHost }
+    var isSharedHost: Bool { mode.isShared && net.isHost }
+
     let net = MultiplayerService.shared
     var incomingAttacks: [EnemyKind] = []
     var attackTimer = 0.0
@@ -163,6 +194,11 @@ final class GameSession: ObservableObject {
         level = mode.level
         land = level.island.landCells()
         upgrades = UpgradeLevels(permanent: store.data.upgrades, run: [:])
+        // La difficulté choisie ne s'applique qu'en solo ; le défi du jour et les parties à deux
+        // restent en normal pour que tout le monde joue la même chose.
+        var usesDifficulty = !mode.isMultiplayer
+        if case .daily = mode { usesDifficulty = false }
+        tuning = usesDifficulty ? Tuning.level(store.data.settings.difficulty ?? 1) : .normal
         if case .daily = mode {
             rng = SeededRNG(seed: level.seed)
         } else {
@@ -275,11 +311,22 @@ final class GameSession: ObservableObject {
     // MARK: Boucle principale
 
     func update(_ dt: Double) {
+        if isReplica {
+            replicaTick(dt)
+            return
+        }
         // À deux, le temps ne s'arrête pas : la pause n'affiche que le menu.
         guard !paused || mode.isMultiplayer, phase != .finished else { return }
         if mode.isMultiplayer {
+            if isSharedHost {
+                snapshotTimer -= dt
+                if snapshotTimer <= 0 {
+                    snapshotTimer = 0.1
+                    sendSnapshot()
+                }
+            }
             statusTimer -= dt
-            if statusTimer <= 0 {
+            if statusTimer <= 0, !mode.isShared {
                 statusTimer = 1
                 net.send(.status(crystal: crystalHP, score: score))
             }
@@ -318,6 +365,10 @@ final class GameSession: ObservableObject {
             dx: (windBase.dx * c - windBase.dy * s) * gust,
             dy: (windBase.dx * s + windBase.dy * c) * gust
         )
+        publishWind()
+    }
+
+    func publishWind() {
         let strength = Int((hypot(wind.dx, wind.dy) * 10).rounded())
         if strength != windStrength { windStrength = strength }
         let angle = (atan2(wind.dy, wind.dx) / (.pi / 18)).rounded() * (.pi / 18)
@@ -333,7 +384,7 @@ final class GameSession: ObservableObject {
 
     func beginBuild(isRepair: Bool) {
         phase = isRepair ? .repair : .build
-        timeRemaining = (isRepair ? level.repairTime : level.buildTime) + upgrades.bonusTime
+        timeRemaining = max(8, (isRepair ? level.repairTime : level.buildTime) + upgrades.bonusTime + tuning.buildBonus)
         piecesLeft = level.reserve + upgrades.bonusPieces + (isRepair ? 0 : 2)
         repairCharges = isRepair ? upgrades.repairCharges : 0
         tool = .piece
@@ -373,7 +424,7 @@ final class GameSession: ObservableObject {
         return Piece.random(tier: level.pieceTier, favorSmall: phase == .repair, using: &rng)
     }
 
-    private func isFree(_ cell: Cell) -> Bool {
+    func isFree(_ cell: Cell) -> Bool {
         land.contains(cell) && walls[cell] == nil && cell != level.crystal
             && !cannons.contains(where: { $0.cell == cell })
     }
@@ -400,7 +451,12 @@ final class GameSession: ObservableObject {
             Haptics.error()
             return false
         }
-        pushUndo()
+        if isReplica {
+            // L'invité affiche sa pose tout de suite ; l'hôte la confirme à l'instantané suivant.
+            net.send(.place(spot.cells))
+        } else if !mode.isShared {
+            pushUndo()
+        }
         for cell in spot.cells { walls[cell] = upgrades.wallMaxHP }
         piecesLeft -= 1
         currentPiece = nextPiece
@@ -428,7 +484,11 @@ final class GameSession: ObservableObject {
             audio.play(.invalid)
             return false
         }
-        pushUndo()
+        if isReplica {
+            net.send(.hammer(cell))
+        } else if !mode.isShared {
+            pushUndo()
+        }
         walls[cell] = upgrades.wallMaxHP
         repairCharges -= 1
         wallsVersion += 1
@@ -504,7 +564,7 @@ final class GameSession: ObservableObject {
     }
 
     func finishBuilding() {
-        guard isBuilding else { return }
+        guard isBuilding, !isReplica else { return }
         undoStack = []
         canUndo = false
         if enclosed {
@@ -542,7 +602,7 @@ final class GameSession: ObservableObject {
     }
 
     func chooseUpgrade(_ kind: UpgradeKind) {
-        guard phase == .upgradeChoice else { return }
+        guard phase == .upgradeChoice, !isReplica else { return }
         runUpgrades[kind, default: 0] += 1
         refreshUpgrades()
         if kind == .reinforcedWall {
@@ -560,9 +620,13 @@ final class GameSession: ObservableObject {
         guard result == nil else { return }
         phase = .finished
         waitingForPartner = false
-        if mode.isMultiplayer && !victory && crystalHP <= 0 { net.send(.defeated) }
+        if mode.isMultiplayer && !mode.isShared && !victory && crystalHP <= 0 { net.send(.defeated) }
         projectiles = []
-        if victory { score += crystalHP * 10 }
+        if !isReplica {
+            if victory { score += crystalHP * 10 }
+            score = Int(Double(score) * tuning.score)
+        }
+        if isSharedHost { net.send(.result(victory, score)) }
 
         var stars = 0
         if victory {
@@ -593,18 +657,39 @@ final class GameSession: ObservableObject {
             previousBest = data.dailyBest[key] ?? 0
             shards = score / 150
             data.dailyBest = [key: max(previousBest, score)]
-        case .duel, .alliance:
+            // Série de jours : un bonus croissant la première fois qu'on joue le défi du jour.
+            if data.lastDailyKey != key {
+                let yesterday = LevelCatalog.todayKey(Date().addingTimeInterval(-86_400))
+                let streak = data.lastDailyKey == yesterday ? (data.dailyStreak ?? 0) + 1 : 1
+                data.dailyStreak = streak
+                data.lastDailyKey = key
+                shards += 10 * min(streak, 7)
+            }
+        case .duel, .alliance, .shared:
             stars = 0
             shards = score / 200 + (victory ? 30 : 0)
         }
         data.shards += shards
         data.savedGame = nil
+        var stats = data.stats ?? PlayerStats()
+        stats.enemies += enemiesDestroyed
+        stats.bosses += bossesDestroyed
+        if victory {
+            if case .campaign = mode {
+                stats.wins += 1
+                if crystalHP >= GameSession.crystalMaxHP { stats.flawless += 1 }
+            }
+            if mode.isMultiplayer { stats.duoWins += 1 }
+        }
+        if mode == .survival { stats.survivalWaves = max(stats.survivalWaves, wavesCleared) }
+        data.stats = stats
+        store.awardAchievements(in: &data)
         store.data = data
         audio.setTheme(.calm)
         switch mode {
         case .survival: GameCenter.shared.submit(score, to: GameCenter.survivalBoard)
         case .daily: GameCenter.shared.submit(score, to: GameCenter.dailyBoard)
-        case .campaign, .duel, .alliance: break
+        case .campaign, .duel, .alliance, .shared: break
         }
 
         let isDaily: Bool = { if case .daily = mode { return true } else { return false } }()
@@ -646,6 +731,34 @@ final class GameSession: ObservableObject {
         case .cleared:
             partnerCleared = true
             if waitingForPartner { finish(victory: true) }
+        case .leave where mode.isShared:
+            // L'invité ne peut pas continuer sans l'hôte ; l'hôte, lui, termine seul.
+            if isReplica { finish(victory: false) }
+        case .snapshot(let data):
+            if isReplica, let state = try? JSONDecoder().decode(SharedState.self, from: data) { apply(state) }
+        case .place(let cells):
+            guard isSharedHost, isBuilding, cells.allSatisfy(isFree) else { break }
+            for cell in cells { walls[cell] = upgrades.wallMaxHP }
+            recomputeTerritory()
+            events.append(.wallsPlaced(cells))
+            audio.play(.place)
+        case .hammer(let cell):
+            guard isSharedHost, isBuilding, walls[cell] != nil else { break }
+            walls[cell] = upgrades.wallMaxHP
+            wallsVersion += 1
+            events.append(.wallRepaired(cell))
+            audio.play(.repair)
+        case .fire(let id, let aim):
+            guard isSharedHost, phase == .siege, let index = cannons.firstIndex(where: { $0.id == id }),
+                  cannons[index].isUsable, cannons[index].cooldown <= 0.3 else { break }
+            launchShell(from: index, aim: aim)
+        case .result(let victory, let finalScore):
+            if isReplica {
+                score = finalScore
+                finish(victory: victory)
+            }
+        case .rematch:
+            break
         case .leave:
             // En duel, l'abandon vaut victoire. En alliance, on termine seul.
             if case .duel = mode {
@@ -667,5 +780,117 @@ final class GameSession: ObservableObject {
         events.append(.text(L("Renfort envoyé"), level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
         audio.play(.upgrade)
         Haptics.success()
+    }
+
+    // MARK: Citadelle commune
+
+    /// La scène retire les événements à chaque image ; l'hôte en garde copie pour l'invité.
+    func takeEvents() -> [GameEvent] {
+        let taken = events
+        events.removeAll()
+        if isSharedHost { netEvents.append(contentsOf: taken) }
+        return taken
+    }
+
+    private func sendSnapshot() {
+        let state = SharedState(
+            phase: phase, timeRemaining: timeRemaining, waveIndex: waveIndex, crystalHP: crystalHP,
+            score: score, walls: walls, cannons: cannons, enemies: enemies, projectiles: projectiles,
+            wind: wind, shieldTime: shieldTime, levels: upgrades.all, events: netEvents,
+            pending: pendingSpawns.count, destroyed: enemiesDestroyed, spawned: enemiesSpawned,
+            wavesCleared: wavesCleared
+        )
+        netEvents.removeAll()
+        if let data = try? JSONEncoder().encode(state) { net.send(.snapshot(data)) }
+    }
+
+    private func apply(_ state: SharedState) {
+        guard result == nil else { return }
+        let previous = phase
+        walls = state.walls
+        if state.cannons.count == cannons.count { cannons = state.cannons }
+        enemies = state.enemies
+        projectiles = state.projectiles
+        wind = state.wind
+        shieldTime = state.shieldTime
+        timeRemaining = state.timeRemaining
+        upgrades = UpgradeLevels(levels: state.levels)
+        remotePending = state.pending
+        enemiesDestroyed = state.destroyed
+        enemiesSpawned = state.spawned
+        wavesCleared = state.wavesCleared
+        if waveIndex != state.waveIndex { waveIndex = state.waveIndex }
+        if crystalHP != state.crystalHP { crystalHP = state.crystalHP }
+        if score != state.score { score = state.score }
+        recomputeTerritory()
+        for event in state.events {
+            events.append(event)
+            playSound(for: event)
+        }
+        if state.phase != previous {
+            phase = state.phase
+            replicaEntered(state.phase)
+        }
+        if let id = selectedCannon, cannons.first(where: { $0.id == id })?.isUsable != true {
+            selectedCannon = cannons.first(where: { $0.isUsable })?.id
+        }
+        publishWind()
+        publishSeconds()
+        publishSiege()
+    }
+
+    private func replicaEntered(_ new: GamePhase) {
+        switch new {
+        case .build, .repair:
+            // Chaque joueur dispose de sa propre réserve de pièces et de ses coups de marteau.
+            piecesLeft = level.reserve + (new == .build ? 2 : 0)
+            repairCharges = new == .repair ? 3 : 0
+            tool = .piece
+            currentPiece = Piece.random(tier: level.pieceTier, favorSmall: new == .repair, using: &rng)
+            nextPiece = Piece.random(tier: level.pieceTier, favorSmall: new == .repair, using: &rng)
+            target = nil
+            hasTarget = false
+            audio.setTheme(.calm)
+            showBanner(new == .repair ? L("Réparation") : L("Construction"), L("Ferme l’enceinte autour du cristal"))
+        case .siege:
+            selectedCannon = cannons.first(where: { $0.isUsable })?.id
+            audio.setTheme(.siege)
+            showBanner(L("Siège"), L("Défends le cristal !"))
+        default:
+            audio.setTheme(.calm)
+        }
+    }
+
+    /// L'invité ne simule rien : il fait seulement avancer ce qui doit rester fluide
+    /// entre deux instantanés de l'hôte.
+    private func replicaTick(_ dt: Double) {
+        guard result == nil else { return }
+        clock += dt
+        if phase == .build || phase == .siege || phase == .repair {
+            timeRemaining = max(0, timeRemaining - dt)
+        }
+        for i in projectiles.indices {
+            projectiles[i].elapsed = min(projectiles[i].duration, projectiles[i].elapsed + dt)
+        }
+        for i in cannons.indices {
+            cannons[i].cooldown = max(0, cannons[i].cooldown - dt)
+        }
+        publishSeconds()
+        if phase == .siege { publishSiege() }
+    }
+
+    private func playSound(for event: GameEvent) {
+        switch event {
+        case .wallsPlaced: audio.play(.place)
+        case .wallHit: audio.play(.impact, volume: 0.7)
+        case .wallDestroyed: audio.play(.wallBreak)
+        case .wallRepaired: audio.play(.repair)
+        case .cannonFired: audio.play(.fire)
+        case .explosion: audio.play(.impact, volume: 0.5)
+        case .enemyDestroyed: audio.play(.enemyDown)
+        case .crystalHit: audio.play(.crystalHit)
+        case .shieldHit: audio.play(.shield)
+        default: break
+        }
     }
 }

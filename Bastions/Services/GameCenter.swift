@@ -39,6 +39,15 @@ final class GameCenter: NSObject, ObservableObject, GKGameCenterControllerDelega
         GKLeaderboard.submitScore(score, context: 0, player: GKLocalPlayer.local, leaderboardIDs: [board]) { _ in }
     }
 
+    /// Les identifiants « bastions.<succès> » doivent exister dans App Store Connect.
+    func report(_ achievementID: String) {
+        guard enabled, GKLocalPlayer.local.isAuthenticated else { return }
+        let achievement = GKAchievement(identifier: "bastions.\(achievementID)")
+        achievement.percentComplete = 100
+        achievement.showsCompletionBanner = false
+        GKAchievement.report([achievement]) { _ in }
+    }
+
     func showLeaderboards() {
         guard GKLocalPlayer.local.isAuthenticated else {
             authenticateIfEnabled()

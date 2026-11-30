@@ -116,7 +116,7 @@ extension GameSession {
     }
 
     func publishSiege() {
-        let remaining = enemies.count + pendingSpawns.count
+        let remaining = enemies.count + pendingSpawns.count + remotePending
         if remaining != enemiesRemaining { enemiesRemaining = remaining }
         let shield = shieldTime > 0
         if shield != shieldActive { shieldActive = shield }
@@ -206,9 +206,28 @@ extension GameSession {
     }
 
     func fire() {
-        guard phase == .siege, !paused, canFire,
+        guard phase == .siege, !paused || mode.isMultiplayer, canFire,
               let id = selectedCannon, let index = cannons.firstIndex(where: { $0.id == id }),
               let aim = target else { return }
+        if isReplica {
+            // L'invité demande le tir à l'hôte ; l'effet visuel reviendra avec son instantané.
+            net.send(.fire(id, aim))
+            cannons[index].cooldown = Cannon.reload
+            Haptics.medium()
+        } else {
+            launchShell(from: index, aim: aim)
+        }
+        if tutorial == .fire { tutorial = .freeFire }
+
+        // Passe au prochain canon prêt pour enchaîner les tirs sans manipulation.
+        if let other = cannons.first(where: { $0.isUsable && $0.cooldown <= 0 }) {
+            selectedCannon = other.id
+        }
+        publishSiege()
+    }
+
+    func launchShell(from index: Int, aim: CGPoint) {
+        let id = cannons[index].id
         let from = cannons[index].cell.center
         let shot = ballistics(from: from, aim: aim)
         let scatter = CGPoint(x: rng.range(-0.12...0.12), y: rng.range(-0.12...0.12))
@@ -231,13 +250,6 @@ extension GameSession {
         events.append(.cannonFired(id))
         audio.play(.fire)
         Haptics.medium()
-        if tutorial == .fire { tutorial = .freeFire }
-
-        // Passe au prochain canon prêt pour enchaîner les tirs sans manipulation.
-        if let other = cannons.first(where: { $0.isUsable && $0.cooldown <= 0 }) {
-            selectedCannon = other.id
-        }
-        publishSiege()
     }
 
     func addProjectile(_ kind: ProjectileKind, from: CGPoint, to: CGPoint, duration: Double, damage: Int, arc: Double) {
@@ -281,9 +293,12 @@ extension GameSession {
         var enemy = Enemy(id: nextID, kind: spec.kind, armored: spec.armored, hp: hp, maxHP: hp, pos: .zero)
         nextID += 1
         switch spec.kind {
-        case .catapult, .ballista:
+        case .catapult, .ballista, .colossus:
             enemy.pos = Board.enemySlots[spec.slot % Board.enemySlots.count].center
-            enemy.timer = (spec.kind == .catapult ? 2.5 : 2.0) + rng.range(0...2)
+            enemy.timer = (spec.kind == .ballista ? 2.0 : 2.5) + rng.range(0...2)
+            enemy.attackTimer = 9
+        case .sapper:
+            enemy.pos = CGPoint(x: Double(Board.cols) - 0.4, y: laneY)
         case .ram:
             enemy.pos = CGPoint(x: Double(Board.cols) - 0.4, y: laneY)
             enemy.attackTimer = 0.6
@@ -309,20 +324,67 @@ extension GameSession {
                 enemy.timer -= dt
                 if enemy.timer <= 0 {
                     fireCatapult(from: enemy.pos)
-                    enemy.timer = 5.5 + rng.range(-0.6...0.8)
+                    enemy.timer = (5.5 + rng.range(-0.6...0.8)) * tuning.enemyPace
                 }
             case .ballista:
                 enemy.timer -= dt
                 if enemy.timer <= 0 {
                     fireBallista(from: enemy.pos)
-                    enemy.timer = 4.2 + rng.range(-0.4...0.6)
+                    enemy.timer = (4.2 + rng.range(-0.4...0.6)) * tuning.enemyPace
                 }
             case .ram:
                 updateRam(&enemy, dt)
             case .airship:
                 updateAirship(&enemy, dt)
+            case .sapper:
+                updateSapper(&enemy, dt)
+            case .colossus:
+                // Salve de trois rochers, et un bélier largué à intervalles réguliers.
+                enemy.timer -= dt
+                if enemy.timer <= 0 {
+                    for _ in 0..<3 { fireCatapult(from: enemy.pos) }
+                    enemy.timer = 7 * tuning.enemyPace
+                }
+                enemy.attackTimer -= dt
+                if enemy.attackTimer <= 0 {
+                    enemy.attackTimer = 16
+                    pendingSpawns.insert(SpawnSpec(kind: .ram, slot: rng.int(3), delay: siegeClock, armored: false), at: 0)
+                }
             }
             enemies[i] = enemy
+        }
+        // Les sapeurs qui ont explosé disparaissent sans rapporter de points.
+        enemies.removeAll { $0.hp <= 0 }
+    }
+
+    /// Le sapeur court vers le rempart et s'y fait sauter : il détruit le mur visé et ses voisins.
+    private func updateSapper(_ enemy: inout Enemy, _ dt: Double) {
+        enemy.timer -= dt
+        if enemy.timer <= 0 || enemy.path.isEmpty {
+            enemy.path = ramPath(from: Cell.containing(enemy.pos))
+            enemy.timer = 0.5
+        }
+        guard let next = enemy.path.first else { return }
+        if next == level.crystal || walls[next] != nil {
+            // Le mur visé saute ; ses voisins sont seulement ébranlés (réglé par simulation).
+            damageWall(next, 3)
+            for cell in next.neighbors4 where walls[cell] != nil {
+                damageWall(cell, 1)
+            }
+            if next == level.crystal { damageCrystal(12) }
+            events.append(.enemyDestroyed(enemy.pos, .sapper))
+            audio.play(.enemyDown)
+            enemy.hp = 0
+            return
+        }
+        let delta = next.center - enemy.pos
+        let step = 1.7 * dt
+        if Double(delta.length) <= step {
+            enemy.pos = next.center
+            enemy.path.removeFirst()
+        } else {
+            enemy.pos = enemy.pos + delta * (step / Double(delta.length))
+            enemy.heading = atan2(delta.y, delta.x)
         }
     }
 
@@ -456,7 +518,7 @@ extension GameSession {
 
         enemy.attackTimer -= dt
         if enemy.attackTimer <= 0 {
-            enemy.attackTimer = 3.8
+            enemy.attackTimer = 3.8 * tuning.enemyPace
             var aim: CGPoint?
             if !enclosed && rng.chance(0.5) {
                 aim = level.crystal.center
@@ -502,6 +564,7 @@ extension GameSession {
                 let points = Int(Double(enemy.kind.score) * (enemy.armored ? 1.5 : 1))
                 score += points
                 enemiesDestroyed += 1
+                if enemy.kind == .colossus { bossesDestroyed += 1 }
                 if case .duel = mode {
                     net.send(.attack(enemy.kind))
                 } else if case .alliance = mode {
@@ -570,7 +633,8 @@ extension GameSession {
             audio.play(.shield)
             return
         }
-        crystalHP = max(0, crystalHP - amount)
+        let scaled = max(1, Int((Double(amount) * tuning.crystalDamage).rounded()))
+        crystalHP = max(0, crystalHP - scaled)
         events.append(.crystalHit)
         audio.play(.crystalHit)
         Haptics.heavy()

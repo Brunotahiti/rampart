@@ -6,7 +6,7 @@ enum GameLaunch: Hashable {
 }
 
 enum Screen: Equatable {
-    case splash, menu, campaign, upgrades, settings, help, multiplayer
+    case splash, menu, campaign, upgrades, settings, help, multiplayer, achievements
     /// Le jeton force la recréation de l'écran de jeu à chaque nouvelle partie.
     case game(GameLaunch, Int)
 }
@@ -64,6 +64,7 @@ struct BastionsApp: App {
 
 struct RootView: View {
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var store: ProgressStore
 
     var body: some View {
         GeometryReader { geo in
@@ -76,10 +77,43 @@ struct RootView: View {
                 .scaleEffect(scale)
                 .frame(width: geo.size.width, height: geo.size.height)
         }
-        .task { GameCenter.shared.authenticateIfEnabled() }
+        .overlay(alignment: .top) { achievementToast }
+        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: store.freshAchievements.first?.id)
+        .task {
+            GameCenter.shared.authenticateIfEnabled()
+            // Lancement et revanche arrivent ici, quel que soit l'écran affiché.
+            MultiplayerService.shared.onStart = { kind, seed in
+                router.play(.new(MultiplayerService.mode(kind: kind, seed: seed)))
+            }
+        }
         #if DEBUG
         .onAppear(perform: applyDebugArguments)
         #endif
+    }
+
+    /// Annonce d'un succès tout juste obtenu ; elle s'efface seule après trois secondes.
+    @ViewBuilder
+    private var achievementToast: some View {
+        if let achievement = store.freshAchievements.first {
+            HStack(spacing: 10) {
+                Image(systemName: achievement.icon).font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.gold)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(L("Succès : %@", achievement.title)).font(.rounded(15)).foregroundStyle(.white)
+                    Text(L("+%lld éclats", Achievement.reward)).font(.rounded(13, .semibold)).foregroundStyle(Palette.turquoise)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .panel(radius: 16)
+            .padding(.top, 8)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .allowsHitTesting(false)
+            .task(id: achievement.id) {
+                AudioManager.shared.play(.upgrade)
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if store.freshAchievements.first?.id == achievement.id { store.freshAchievements.removeFirst() }
+            }
+        }
     }
 
     private var isInGame: Bool {
@@ -105,6 +139,8 @@ struct RootView: View {
                 HelpView().transition(.opacity.combined(with: .move(edge: .trailing)))
             case .multiplayer:
                 MultiplayerView().transition(.opacity.combined(with: .move(edge: .trailing)))
+            case .achievements:
+                AchievementsView().transition(.opacity.combined(with: .move(edge: .trailing)))
             case .game(let launch, let token):
                 GameView(launch: launch).id(token).transition(.opacity)
             }
@@ -124,6 +160,7 @@ struct RootView: View {
         case "settings": router.screen = .settings
         case "help": router.screen = .help
         case "multiplayer": router.screen = .multiplayer
+        case "achievements": router.screen = .achievements
         case "resume": router.screen = .game(.resume, 0)
         case "survival": router.screen = .game(.new(.survival), 0)
         case "daily": router.screen = .game(.new(.daily(LevelCatalog.todayKey())), 0)

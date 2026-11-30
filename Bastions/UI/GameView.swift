@@ -31,6 +31,11 @@ final class GameController: ObservableObject {
         let arguments = ProcessInfo.processInfo.arguments
         let full = arguments.contains("-debugDemoFull")
         guard full || arguments.contains("-debugDemo") else { return }
+        // `-debugWave <n>` : commence directement à la vague n (pour voir une fin de niveau).
+        if let index = arguments.firstIndex(of: "-debugWave"), arguments.indices.contains(index + 1),
+           let wave = Int(arguments[index + 1]) {
+            session.waveIndex = wave - 1
+        }
         Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] timer in
             guard let self else {
                 timer.invalidate()
@@ -88,7 +93,9 @@ struct GameView: View {
 /// en page dans un cadre de 600 pt de haut, puis agrandie d'un seul bloc. Les iPhone restent à 1.
 enum UIScale {
     static func factor(for size: CGSize) -> CGFloat {
-        size.height > 600 ? size.height / 600 : 1
+        let base = size.height > 600 ? size.height / 600 : 1
+        // Option d'accessibilité : toute l'interface grossit de 15 %.
+        return base * ((ProgressStore.shared.data.settings.largeUI ?? false) ? 1.15 : 1)
     }
 }
 
@@ -96,6 +103,7 @@ private struct GameScreen: View {
     let scene: GameScene
     @ObservedObject var session: GameSession
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var store: ProgressStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var bannerShown = false
 
@@ -122,6 +130,7 @@ private struct GameScreen: View {
             .onAppear { applyInsets(geo, panelWidth, narrow, scale) }
             .onChange(of: geo.size) { _, _ in applyInsets(geo, panelWidth, narrow, scale) }
             .onChange(of: geo.safeAreaInsets) { _, _ in applyInsets(geo, panelWidth, narrow, scale) }
+            .onChange(of: scale) { _, new in applyInsets(geo, new * 760 > geo.size.width ? 134 : 152, new * 760 > geo.size.width, new) }
         }
         .task(id: session.banner?.id) {
             guard session.banner != nil else { return }
@@ -251,6 +260,7 @@ private struct TopBar: View {
             } label: {
                 Image(systemName: "pause.fill").font(.system(size: 18, weight: .bold))
             }
+            .accessibilityLabel(Text("Pause"))
             .buttonStyle(BastionButtonStyle(kind: .quiet, height: 44))
             .frame(width: 52)
 
@@ -290,7 +300,7 @@ private struct TopBar: View {
             }
             .animation(.easeOut(duration: 0.25), value: session.crystalHP)
 
-            if session.mode.isMultiplayer {
+            if session.mode.isMultiplayer && !session.mode.isShared {
                 // Cristal de l'autre joueur : rival en duel, allié en alliance.
                 HStack(spacing: 4) {
                     Image(systemName: session.mode.isDuel ? "figure.fencing" : "person.2.fill")
@@ -405,7 +415,7 @@ private struct SidePanel: View {
                 }
             }
             .buttonStyle(BastionButtonStyle(kind: .secondary, height: 48))
-            .disabled(!session.canUndo)
+            .disabled(!session.canUndo || session.mode.isShared)
         }
         if session.phase == .repair {
             Button {
@@ -435,6 +445,8 @@ private struct SidePanel: View {
             Label("Terminer", systemImage: "checkmark")
         }
         .buttonStyle(BastionButtonStyle(kind: .primary, height: 50))
+        // En citadelle commune, seul l'hôte décide de lancer le siège.
+        .disabled(session.isReplica)
     }
 
     @ViewBuilder
@@ -461,6 +473,8 @@ private struct SidePanel: View {
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(selected ? Palette.turquoise : .clear, lineWidth: 2))
                 .disabled(!cannon.alive || !cannon.armed)
+                .accessibilityLabel(Text(L("Canon %lld", cannon.id + 1)))
+                .accessibilityValue(Text(!cannon.armed ? L("Verrouillé") : (cannon.ready ? L("Prêt") : L("Recharge"))))
             }
         }
         VStack(spacing: 2) {

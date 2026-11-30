@@ -39,6 +39,24 @@ Créer deux classements « Classic », score entier, ordre décroissant :
 Les identifiants doivent être strictement identiques à ceux de `GameCenter.swift`.
 Sans ces classements, l'option reste sans effet mais ne provoque aucune erreur.
 
+Succès : créer un succès par identifiant `bastions.<nom>`, avec les noms suivants :
+`first_win`, `three_stars`, `flawless`, `half`, `all`, `stars30`, `d100`, `d500`, `boss`,
+`surv5`, `surv10`, `daily3`, `daily7`, `upg6`, `maxed`, `duo`. Les succès fonctionnent déjà
+dans le jeu sans Game Center ; ces identifiants ne servent qu'à les y faire remonter.
+
+Le jeu en ligne à distance (bouton « En ligne » de l'écran Deux joueurs) passe par la mise
+en relation de Game Center : il n'apparaît que si l'option Game Center est activée.
+
+## 3 bis. Capacités à activer sur l'identifiant d'app
+
+| Capacité | Sert à | Déclarée dans |
+| --- | --- | --- |
+| Game Center | classements, succès, jeu en ligne | `Bastions.entitlements` |
+| iCloud, stockage clé-valeur | retrouver sa progression sur un autre appareil | `Bastions.entitlements` |
+
+Le mode deux joueurs de proximité demande l'accès au réseau local au premier lancement ;
+les textes d'autorisation sont dans `project.yml`.
+
 ## 4. Visuels fournis
 
 | Élément | Emplacement | Format |
@@ -65,8 +83,9 @@ Dans un archipel de citadelles flottantes, protège le cristal qui fait vivre ta
 Pose tes remparts pièce par pièce, ferme l'enceinte, puis repousse catapultes, balistes,
 béliers et dirigeables à coups de canon — en tenant compte du vent. Entre deux vagues,
 répare tes murs et choisis une amélioration.
-• Campagne de 12 niveaux
+• Campagne de 18 niveaux, dont deux combats contre le Colosse
 • Mode survie et défi du jour
+• Deux joueurs à proximité : duel, alliance ou citadelle commune
 • Six améliorations permanentes
 • Entièrement hors connexion, sans compte, sans publicité ni achat intégré
 
@@ -75,8 +94,9 @@ In an archipelago of floating citadels, protect the crystal that keeps your fort
 Lay your ramparts piece by piece, close the walls, then drive back catapults, ballistas,
 rams and airships with cannon fire — and mind the wind. Between waves, repair your walls
 and pick an upgrade.
-• 12-level campaign
+• 18-level campaign, with two Colossus boss fights
 • Survival mode and daily challenge
+• Two players nearby: duel, alliance or shared citadel
 • Six permanent upgrades
 • Fully offline, no account, no ads, no in-app purchases
 

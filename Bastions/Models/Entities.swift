@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 enum EnemyKind: String, Codable, CaseIterable {
-    case catapult, ballista, ram, airship
+    case catapult, ballista, ram, airship, sapper, colossus
 
     var name: String {
         switch self {
@@ -10,6 +10,8 @@ enum EnemyKind: String, Codable, CaseIterable {
         case .ballista: return L("Baliste")
         case .ram: return L("Bélier")
         case .airship: return L("Dirigeable")
+        case .sapper: return L("Sapeur")
+        case .colossus: return L("Colosse")
         }
     }
 
@@ -17,6 +19,8 @@ enum EnemyKind: String, Codable, CaseIterable {
         switch self {
         case .catapult, .ram: return 6
         case .ballista, .airship: return 4
+        case .sapper: return 2
+        case .colossus: return 32
         }
     }
 
@@ -26,13 +30,21 @@ enum EnemyKind: String, Codable, CaseIterable {
         case .ballista: return 80
         case .ram: return 120
         case .airship: return 150
+        case .sapper: return 90
+        case .colossus: return 600
         }
     }
 
     /// Rayon de touche, en cases.
-    var radius: Double { self == .airship ? 0.7 : 0.55 }
+    var radius: Double {
+        switch self {
+        case .airship: return 0.7
+        case .colossus: return 1.0
+        default: return 0.55
+        }
+    }
 
-    var isStationary: Bool { self == .catapult || self == .ballista }
+    var isStationary: Bool { self == .catapult || self == .ballista || self == .colossus }
 }
 
 struct SpawnSpec: Codable {
@@ -56,6 +68,15 @@ struct SpawnSpec: Codable {
 
     static func air(_ lane: Int, at delay: Double = 0, armored: Bool = false) -> SpawnSpec {
         SpawnSpec(kind: .airship, slot: lane, delay: delay, armored: armored)
+    }
+
+    static func sap(_ lane: Int, at delay: Double = 0) -> SpawnSpec {
+        SpawnSpec(kind: .sapper, slot: lane, delay: delay, armored: false)
+    }
+
+    /// Le Colosse occupe toujours l'îlot central.
+    static func boss(at delay: Double = 0) -> SpawnSpec {
+        SpawnSpec(kind: .colossus, slot: 1, delay: delay, armored: false)
     }
 }
 
@@ -136,16 +157,17 @@ struct CannonStatus: Equatable, Identifiable {
     var armed: Bool
 }
 
-enum ExplosionStyle {
+enum ExplosionStyle: String, Codable {
     case playerHit, playerMiss, enemyHit, dust
 }
 
-enum TextTone {
+enum TextTone: String, Codable {
     case good, bad, neutral
 }
 
 /// Événements ponctuels que la scène transforme en effets visuels.
-enum GameEvent {
+/// Codable : en citadelle commune, l'hôte les transmet à l'invité.
+enum GameEvent: Codable {
     case wallsPlaced([Cell])
     case wallHit(Cell)
     case wallDestroyed(Cell)

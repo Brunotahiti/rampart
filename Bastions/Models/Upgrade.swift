@@ -57,6 +57,13 @@ struct UpgradeLevels {
         }
     }
 
+    /// Citadelle commune : l'invité reprend tels quels les niveaux effectifs de l'hôte.
+    init(levels: [UpgradeKind: Int]) {
+        self.levels = levels
+    }
+
+    var all: [UpgradeKind: Int] { levels }
+
     subscript(kind: UpgradeKind) -> Int { levels[kind] ?? 0 }
 
     var wallMaxHP: Int { 3 + self[.reinforcedWall] }

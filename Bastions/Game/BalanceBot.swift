@@ -107,14 +107,22 @@ enum BalanceBot {
             case .airship: return 20
             case .catapult: return 30
             case .ballista: return 40
+            case .sapper: return Double(enemy.pos.distance(to: crystal)) - 3
+            case .colossus: return 25
             }
         }
         guard let enemy = session.enemies.min(by: { threat($0) < threat($1) }) else { return }
         session.selectCannon(cannon.id)
         let flight = session.ballistics(from: cannon.cell.center, aim: enemy.pos).duration
+        // Comme un joueur, il vise en avant des cibles qui courent — sans anticiper parfaitement.
+        var lead = CGPoint.zero
+        if enemy.kind == .ram || enemy.kind == .sapper, let next = enemy.path.first, session.walls[next] == nil {
+            let speed = enemy.kind == .sapper ? 1.7 : 0.9
+            lead = CGPoint(x: cos(enemy.heading) * speed * flight * 0.8, y: sin(enemy.heading) * speed * flight * 0.8)
+        }
         let aim = CGPoint(
-            x: enemy.pos.x - session.wind.dx * flight + rng.range(-aimError...aimError),
-            y: enemy.pos.y - session.wind.dy * flight + rng.range(-aimError...aimError)
+            x: enemy.pos.x + lead.x - session.wind.dx * flight + rng.range(-aimError...aimError),
+            y: enemy.pos.y + lead.y - session.wind.dy * flight + rng.range(-aimError...aimError)
         )
         session.setTarget(aim)
         session.update(0)

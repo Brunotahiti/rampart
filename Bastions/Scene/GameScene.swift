@@ -43,6 +43,8 @@ final class GameScene: SKScene {
     private var touchPickedCannon = false
     private var touchStart = CGPoint.zero
     private var dragging = false
+    private let input = ControllerInput()
+    private let cursorNode = SKSpriteNode(texture: Art.ring, size: CGSize(width: 34, height: 34))
 
     var reduceEffects: Bool { session.store.data.settings.reduceEffects }
 
@@ -220,6 +222,12 @@ final class GameScene: SKScene {
         enemyRing.run(.repeatForever(.rotate(byAngle: -.pi, duration: 3)))
         overlayLayer.addChild(enemyRing)
 
+        cursorNode.color = .white
+        cursorNode.colorBlendFactor = 1
+        cursorNode.isHidden = true
+        cursorNode.run(.repeatForever(.rotate(byAngle: .pi, duration: 4)))
+        overlayLayer.addChild(cursorNode)
+
         for i in 0..<16 {
             let dot = SKSpriteNode(texture: Art.glow, size: CGSize(width: 12, height: 12))
             dot.color = i % 2 == 0 ? UIColor(hex: 0xFFD772) : .white
@@ -246,6 +254,7 @@ final class GameScene: SKScene {
         frameCount += 1
 
         session.update(dt)
+        handleController(dt)
         syncWalls()
         syncCannons()
         syncEnemies()
@@ -253,9 +262,7 @@ final class GameScene: SKScene {
         syncOverlay()
         syncCrystal()
 
-        let events = session.events
-        session.events.removeAll()
-        for event in events {
+        for event in session.takeEvents() {
             play(event)
         }
     }
@@ -431,6 +438,57 @@ final class GameScene: SKScene {
         shieldRing.alpha += (shield * 0.9 - shieldRing.alpha) * 0.15
     }
 
+    // MARK: Manette et clavier
+
+    private func handleController(_ dt: Double) {
+        let actions = input.poll(dt)
+        cursorNode.isHidden = !input.isActive
+        guard input.isActive else { return }
+        cursorNode.position = point(input.cursor)
+        let cell = Cell.containing(input.cursor)
+
+        if actions.contains(.pause), session.result == nil {
+            session.paused.toggle()
+        }
+        guard !session.paused || session.mode.isMultiplayer else { return }
+
+        if session.isBuilding {
+            ghostAnchor = cell
+            for action in actions {
+                switch action {
+                case .confirm:
+                    if session.tool == .hammer { session.hammer(at: cell) } else { session.place(at: cell) }
+                case .rotate: session.rotate()
+                case .undo: session.undo()
+                case .toggleTool:
+                    if session.phase == .repair, session.repairCharges > 0 {
+                        session.tool = session.tool == .hammer ? .piece : .hammer
+                    }
+                case .finish: session.finishBuilding()
+                default: break
+                }
+            }
+        } else if session.phase == .siege {
+            if input.moved || !session.hasTarget { session.setTarget(input.cursor) }
+            for action in actions {
+                switch action {
+                case .confirm:
+                    session.setTarget(input.cursor)
+                    session.publishSiege()
+                    session.fire()
+                case .nextCannon:
+                    let usable = session.cannons.filter { $0.isUsable }
+                    if let current = usable.firstIndex(where: { $0.id == session.selectedCannon }) {
+                        session.selectCannon(usable[(current + 1) % usable.count].id)
+                    } else if let first = usable.first {
+                        session.selectCannon(first.id)
+                    }
+                default: break
+                }
+            }
+        }
+    }
+
     // MARK: Touchers
 
     private enum TouchStage { case began, moved, ended, cancelled }
@@ -443,6 +501,8 @@ final class GameScene: SKScene {
         let location = touch.location(in: world)
         var unit = CGPoint(x: location.x / cs, y: location.y / cs)
         if stage == .began {
+            // Dès que le doigt revient, le curseur de la manette s'efface.
+            input.deactivate()
             touchStart = unit
             dragging = false
         } else if unit.distance(to: touchStart) > 0.6 {

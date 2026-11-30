@@ -146,6 +146,7 @@ enum WaveGenerator {
         if index >= 1 { kinds.append(.ballista) }
         if index >= 2 { kinds.append(.ram) }
         if index >= 3 { kinds.append(.airship) }
+        if index >= 4 { kinds.append(.sapper) }
         let armoredChance = min(max(Double(index - 3) * 0.1, 0), 0.6)
 
         var freeSlots = Array(Board.enemySlots.indices)
@@ -158,6 +159,11 @@ enum WaveGenerator {
             let slot = kind.isStationary ? freeSlots.remove(at: rng.int(freeSlots.count)) : rng.int(3)
             let delay = i == 0 ? 0 : Double(i) * 2.6 + rng.range(0...2)
             spawns.append(SpawnSpec(kind: kind, slot: slot, delay: delay, armored: rng.chance(armoredChance)))
+        }
+        // Toutes les cinq vagues, un Colosse prend l'îlot central.
+        if index % 5 == 4 {
+            spawns.removeAll { $0.kind.isStationary && $0.slot == 1 }
+            spawns.append(.boss(at: 4))
         }
         return WaveDefinition(duration: 34 + Double(min(index, 6)) * 2, spawns: spawns)
     }

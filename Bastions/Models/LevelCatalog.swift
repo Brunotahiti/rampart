@@ -182,9 +182,96 @@ enum LevelCatalog {
                 wave(42, .cat(0), .cat(2, at: 2), .bal(1, at: 4), .ram(1, at: 6), .air(0, at: 10)),
                 wave(46, .cat(3, armored: true), .cat(5, at: 2), .bal(4, at: 3), .ram(0, at: 6), .ram(2, at: 10), .air(1, at: 12)),
                 wave(48, .cat(0, armored: true), .cat(2, at: 2), .bal(6, at: 4), .bal(7, at: 6), .air(0, at: 5), .air(1, at: 11), .ram(1, at: 9, armored: true)),
-                wave(52, .cat(0, armored: true), .cat(3, at: 2), .cat(5, at: 4, armored: true), .bal(1, at: 3), .ram(0, at: 5, armored: true), .ram(2, at: 9), .air(0, at: 7, armored: true), .air(1, at: 13))
+                wave(52, .cat(0, armored: true), .cat(3, at: 2), .cat(5, at: 4), .bal(1, at: 3), .ram(0, at: 5, armored: true), .ram(2, at: 9), .air(0, at: 7), .air(1, at: 13))
             ],
             seed: 1212
+        ),
+        LevelDefinition(
+            name: L("Les sapeurs"),
+            objective: L("Abats les sapeurs avant qu’ils ne fassent sauter tes murs."),
+            lesson: L("Sapeurs"),
+            difficulty: 4, theme: SkyTheme.all[4],
+            gaps: 2, cannons: threeCannons, outposts: [Cell(11, 5)],
+            pieceTier: 2, reserve: 7, wind: 0.4,
+            waves: [
+                wave(40, .cat(0), .sap(1, at: 4), .bal(1, at: 6)),
+                wave(42, .cat(2), .sap(0, at: 2), .sap(2, at: 8), .ram(1, at: 5), .cat(4, at: 9)),
+                wave(46, .cat(0, armored: true), .sap(1, at: 2), .air(0, at: 4), .sap(0, at: 9), .sap(2, at: 14), .bal(3, at: 6))
+            ],
+            seed: 1313
+        ),
+        LevelDefinition(
+            name: L("Tenailles"),
+            objective: L("Résiste à un assaut venu de tous les côtés."),
+            lesson: L("Attaque combinée"),
+            difficulty: 4, theme: SkyTheme.all[5], island: crescent,
+            gaps: 3, cannons: threeCannons, outposts: [Cell(6, 9), Cell(6, 1)],
+            pieceTier: 2, reserve: 7, wind: 0.6,
+            waves: [
+                wave(42, .cat(0), .cat(5, at: 2), .air(0, at: 3), .air(1, at: 6), .ram(1, at: 8)),
+                wave(44, .bal(1), .bal(6, at: 3), .sap(0, at: 4), .sap(2, at: 5), .cat(3, at: 7, armored: true), .air(0, at: 11)),
+                wave(48, .cat(0, armored: true), .cat(2, at: 2), .ram(0, at: 4), .ram(2, at: 6), .air(1, at: 8), .sap(1, at: 12), .bal(4, at: 10))
+            ],
+            seed: 1414
+        ),
+        LevelDefinition(
+            name: L("Le Colosse"),
+            objective: L("Détruis la forteresse volante ennemie."),
+            lesson: L("Colosse"),
+            difficulty: 5, theme: SkyTheme.all[2],
+            gaps: 3, cannons: threeCannons, outposts: [Cell(11, 5), Cell(6, 9)],
+            buildTime: 34, repairTime: 24, pieceTier: 2, reserve: 7, wind: 0.4,
+            waves: [
+                wave(42, .cat(0), .cat(2, at: 2), .bal(4, at: 4), .ram(1, at: 7)),
+                wave(44, .cat(3), .air(0, at: 2), .sap(1, at: 5), .bal(6, at: 6), .ram(0, at: 10)),
+                wave(60, .boss(at: 0), .cat(0, at: 6), .air(1, at: 14), .sap(0, at: 22), .cat(2, at: 30))
+            ],
+            seed: 1515
+        ),
+        LevelDefinition(
+            name: L("Tempête d’acier"),
+            objective: L("Vise juste malgré l’ouragan et les blindages."),
+            lesson: L("Vent extrême"),
+            difficulty: 5, theme: SkyTheme.all[4], island: plateau,
+            gaps: 3, cannons: threeCannons, outposts: [Cell(11, 5), Cell(1, 5)],
+            pieceTier: 2, reserve: 7, wind: 1.15,
+            waves: [
+                wave(42, .cat(0, armored: true), .bal(1, at: 3), .cat(2, at: 5), .ram(1, at: 8)),
+                wave(46, .cat(3, armored: true), .cat(5, at: 2), .air(0, at: 4), .sap(2, at: 7), .bal(4, at: 9), .sap(0, at: 13), .air(1, at: 15)),
+                wave(48, .cat(0, armored: true), .cat(2, at: 3), .bal(6, at: 4), .ram(0, at: 6, armored: true), .air(1, at: 10), .sap(1, at: 13))
+            ],
+            seed: 1616
+        ),
+        LevelDefinition(
+            name: L("Dernier éclat"),
+            objective: L("Tiens 4 vagues avec une réserve presque vide."),
+            lesson: L("Pénurie"),
+            difficulty: 5, theme: SkyTheme.all[3], island: chasm,
+            gaps: 3, cannons: threeCannons, outposts: [Cell(1, 4)],
+            buildTime: 20, repairTime: 14, pieceTier: 1, reserve: 4, wind: 0.6,
+            waves: [
+                wave(40, .cat(0), .cat(2, at: 3), .bal(1, at: 5), .sap(1, at: 8)),
+                wave(42, .cat(3), .ram(0, at: 2), .air(0, at: 5), .bal(4, at: 7), .sap(2, at: 10), .cat(5, at: 12)),
+                wave(44, .cat(0, armored: true), .sap(2, at: 3), .ram(1, at: 6), .cat(5, at: 8), .air(1, at: 11)),
+                wave(46, .cat(1, armored: true), .cat(2, at: 2), .bal(6, at: 4), .sap(0, at: 6), .ram(2, at: 10), .air(0, at: 13))
+            ],
+            seed: 1717
+        ),
+        LevelDefinition(
+            name: L("L’Ère des sièges"),
+            objective: L("Repousse l’armée entière et son Colosse."),
+            lesson: L("Assaut final"),
+            difficulty: 5, theme: SkyTheme.all[0], island: citadel,
+            ringHalfWidth: 4, ringHalfHeight: 3, gaps: 4,
+            cannons: [Cell(9, 7), Cell(9, 3), Cell(3, 5), Cell(9, 5)],
+            buildTime: 34, repairTime: 24, pieceTier: 2, reserve: 8, wind: 0.7,
+            waves: [
+                wave(44, .cat(0), .cat(2, at: 2), .bal(4, at: 4), .sap(1, at: 6), .air(0, at: 9), .ram(0, at: 11)),
+                wave(46, .cat(3, armored: true), .cat(5, at: 2), .bal(6, at: 4), .ram(1, at: 5), .sap(0, at: 8), .air(1, at: 10)),
+                wave(48, .cat(0, armored: true), .cat(2, at: 2), .bal(7, at: 4), .air(0, at: 5), .ram(2, at: 7), .sap(1, at: 13)),
+                wave(64, .boss(at: 0), .cat(0, at: 6), .cat(2, at: 10, armored: true), .air(0, at: 14), .sap(1, at: 20), .bal(4, at: 26))
+            ],
+            seed: 1818
         )
     ]
 
@@ -200,13 +287,14 @@ enum LevelCatalog {
 
     /// Carte commune aux deux joueurs. Duel : vagues sans fin, de plus en plus dures, jusqu'à la
     /// chute d'un cristal. Alliance : cinq vagues à repousser chacun de son côté.
-    static func multiplayer(seed: UInt64, endless: Bool) -> LevelDefinition {
+    static func multiplayer(seed: UInt64, endless: Bool, shared: Bool = false) -> LevelDefinition {
         var rng = SeededRNG(seed: seed)
         let theme = SkyTheme.all[rng.int(SkyTheme.all.count)]
-        let waves = endless ? [] : (0..<5).map { WaveGenerator.make(index: $0 + 1, seed: seed) }
+        // La citadelle commune réunit deux joueurs sur un seul rempart : vagues plus fournies.
+        let waves = endless ? [] : (0..<5).map { WaveGenerator.make(index: $0 + (shared ? 3 : 1), seed: seed) }
         return LevelDefinition(
-            name: endless ? L("Duel") : L("Alliance"),
-            objective: endless ? L("Tiens plus longtemps que ton adversaire.") : L("Repoussez 5 vagues, chacun sa citadelle."),
+            name: endless ? L("Duel") : (shared ? L("Citadelle commune") : L("Alliance")),
+            objective: endless ? L("Tiens plus longtemps que ton adversaire.") : (shared ? L("Défendez le même rempart à deux.") : L("Repoussez 5 vagues, chacun sa citadelle.")),
             lesson: L("Deux joueurs"),
             difficulty: 3, theme: theme,
             gaps: 2, cannons: threeCannons, outposts: [Cell(11, 5), Cell(6, 9)],

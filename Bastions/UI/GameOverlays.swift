@@ -16,7 +16,7 @@ struct UpgradeChoiceOverlay: View {
             VStack(spacing: 14) {
                 Text("Vague repoussée !")
                     .font(.rounded(narrow ? 24 : 28, .heavy)).foregroundStyle(Palette.gold)
-                Text("Choisis une amélioration pour la suite de la partie")
+                Text(session.isReplica ? L("L’hôte choisit une amélioration…") : L("Choisis une amélioration pour la suite de la partie"))
                     .font(.rounded(16, .semibold)).foregroundStyle(.white)
                 HStack(spacing: narrow ? 8 : 12) {
                     ForEach(session.upgradeChoices) { kind in
@@ -146,6 +146,7 @@ struct ResultOverlay: View {
     @ObservedObject var session: GameSession
     let result: GameResult
     @EnvironmentObject private var router: AppRouter
+    @ObservedObject private var net = MultiplayerService.shared
     @Environment(\.isNarrow) private var narrow
     @State private var starsShown = 0
 
@@ -221,12 +222,26 @@ struct ResultOverlay: View {
                         .buttonStyle(BastionButtonStyle(kind: .primary, height: 50))
                     }
                     if session.mode.isMultiplayer {
+                        if net.state == .connected {
+                            Button {
+                                net.requestRematch()
+                            } label: {
+                                Label(net.localRematch ? L("En attente de l’autre joueur…") : L("Revanche"),
+                                      systemImage: "arrow.triangle.2.circlepath")
+                            }
+                            .buttonStyle(BastionButtonStyle(kind: .primary, height: 46))
+                            .disabled(net.localRematch)
+                            if net.remoteRematch && !net.localRematch {
+                                Text("L’autre joueur propose une revanche.")
+                                    .font(.rounded(13, .semibold)).foregroundStyle(Palette.gold)
+                            }
+                        }
                         Button {
                             router.go(.multiplayer)
                         } label: {
                             Label("Nouvelle partie à deux", systemImage: "person.2.fill")
                         }
-                        .buttonStyle(BastionButtonStyle(kind: .primary, height: 46))
+                        .buttonStyle(BastionButtonStyle(kind: net.state == .connected ? .secondary : .primary, height: 46))
                     } else {
                         Button {
                             router.play(.new(session.mode))
@@ -235,12 +250,18 @@ struct ResultOverlay: View {
                         }
                         .buttonStyle(BastionButtonStyle(kind: nextLevel == nil ? .primary : .secondary, height: 46))
                     }
-                    Button {
-                        router.go(.menu)
-                    } label: {
-                        Label("Menu principal", systemImage: "house.fill")
+                    HStack(spacing: 8) {
+                        Button {
+                            router.go(.menu)
+                        } label: {
+                            Label("Menu", systemImage: "house.fill")
+                        }
+                        .buttonStyle(BastionButtonStyle(kind: .quiet, height: 44))
+                        ShareLink(item: L("J’ai marqué %lld points dans Bastions : L’Ère des sièges. Fais mieux !", result.score)) {
+                            Label("Partager", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(BastionButtonStyle(kind: .quiet, height: 44))
                     }
-                    .buttonStyle(BastionButtonStyle(kind: .quiet, height: 46))
                 }
                 .frame(width: narrow ? 236 : 280)
             }

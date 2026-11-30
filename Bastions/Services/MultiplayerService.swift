@@ -1,16 +1,27 @@
+import CoreGraphics
 import Foundation
+import GameKit
 import MultipeerConnectivity
+import UIKit
 
 /// Messages échangés entre les deux appareils. Chaque joueur simule sa propre citadelle :
 /// seuls ces quelques événements circulent, ce qui rend la partie tolérante aux coupures.
 enum NetMessage: Codable {
-    case start(alliance: Bool, seed: UInt64)
+    /// `kind` : 0 duel, 1 alliance, 2 citadelle commune.
+    case start(kind: Int, seed: UInt64)
     case status(crystal: Int, score: Int)
     case attack(EnemyKind)
     case support
     case defeated
     case cleared
     case leave
+    case rematch
+    // Citadelle commune : l'hôte diffuse l'état, l'invité envoie ses actions.
+    case snapshot(Data)
+    case place([Cell])
+    case hammer(Cell)
+    case fire(Int, CGPoint)
+    case result(Bool, Int)
 }
 
 /// Liaison de proximité entre deux appareils (Bluetooth ou Wi-Fi pair à pair, choisi par iOS).
@@ -26,7 +37,12 @@ final class MultiplayerService: NSObject, ObservableObject {
     @Published private(set) var isHost = false
 
     /// Reçoit le lancement de partie (écran d'attente), puis les messages de jeu (session).
-    var onStart: ((Bool, UInt64) -> Void)?
+    var onStart: ((Int, UInt64) -> Void)?
+    /// Revanche : chacun la demande, la partie repart quand les deux sont d'accord.
+    @Published private(set) var localRematch = false
+    @Published private(set) var remoteRematch = false
+    private(set) var lastKind = 0
+    private var match: GKMatch?
     var onMessage: ((NetMessage) -> Void)?
     var onDisconnect: (() -> Void)?
 
@@ -74,6 +90,11 @@ final class MultiplayerService: NSObject, ObservableObject {
         session?.delegate = nil
         session?.disconnect()
         session = nil
+        match?.delegate = nil
+        match?.disconnect()
+        match = nil
+        localRematch = false
+        remoteRematch = false
         onMessage = nil
         onDisconnect = nil
         state = .idle
@@ -87,9 +108,120 @@ final class MultiplayerService: NSObject, ObservableObject {
     }
 
     func send(_ message: NetMessage) {
-        guard let session, !session.connectedPeers.isEmpty,
-              let data = try? JSONEncoder().encode(message) else { return }
-        try? session.send(data, toPeers: session.connectedPeers, with: .reliable)
+        guard let data = try? JSONEncoder().encode(message) else { return }
+        if let match {
+            try? match.sendData(toAllPlayers: data, with: .reliable)
+        } else if let session, !session.connectedPeers.isEmpty {
+            try? session.send(data, toPeers: session.connectedPeers, with: .reliable)
+        }
+    }
+
+    static func mode(kind: Int, seed: UInt64) -> GameMode {
+        switch kind {
+        case 1: return .alliance(seed)
+        case 2: return .shared(seed)
+        default: return .duel(seed)
+        }
+    }
+
+    /// L'hôte tire la graine et lance la partie sur les deux appareils.
+    func launch(kind: Int) {
+        guard isHost, state == .connected else { return }
+        let seed = UInt64.random(in: 1...UInt64(UInt32.max))
+        lastKind = kind
+        localRematch = false
+        remoteRematch = false
+        send(.start(kind: kind, seed: seed))
+        onStart?(kind, seed)
+    }
+
+    func requestRematch() {
+        guard state == .connected, !localRematch else { return }
+        localRematch = true
+        send(.rematch)
+        if remoteRematch { launch(kind: lastKind) }
+    }
+
+    private func receive(_ data: Data) {
+        guard let message = try? JSONDecoder().decode(NetMessage.self, from: data) else { return }
+        DispatchQueue.main.async {
+            switch message {
+            case .start(let kind, let seed):
+                self.lastKind = kind
+                self.localRematch = false
+                self.remoteRematch = false
+                self.onStart?(kind, seed)
+            case .rematch:
+                self.remoteRematch = true
+                if self.localRematch { self.launch(kind: self.lastKind) }
+            default:
+                self.onMessage?(message)
+            }
+        }
+    }
+
+    private func didConnect() {
+        advertiser?.stopAdvertisingPeer()
+        browser?.stopBrowsingForPeers()
+        state = .connected
+    }
+
+    private func didDisconnect() {
+        guard state == .connected else { return }
+        state = .idle
+        onDisconnect?()
+    }
+
+    // MARK: En ligne, par Game Center
+
+    /// Ouvre la recherche d'adversaire de Game Center. Nécessite un compte Game Center
+    /// connecté et l'app déclarée dans App Store Connect.
+    func findOnlineMatch() {
+        guard GKLocalPlayer.local.isAuthenticated else {
+            GameCenter.shared.authenticateIfEnabled()
+            return
+        }
+        stop()
+        let request = GKMatchRequest()
+        request.minPlayers = 2
+        request.maxPlayers = 2
+        guard let controller = GKMatchmakerViewController(matchRequest: request) else { return }
+        controller.matchmakerDelegate = self
+        state = .searching
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        scenes.compactMap { $0.keyWindow }.first?.rootViewController?.present(controller, animated: true)
+    }
+}
+
+extension MultiplayerService: GKMatchmakerViewControllerDelegate, GKMatchDelegate {
+    func matchmakerViewControllerWasCancelled(_ viewController: GKMatchmakerViewController) {
+        viewController.dismiss(animated: true)
+        state = .idle
+    }
+
+    func matchmakerViewController(_ viewController: GKMatchmakerViewController, didFailWithError error: Error) {
+        viewController.dismiss(animated: true)
+        state = .idle
+    }
+
+    func matchmakerViewController(_ viewController: GKMatchmakerViewController, didFind match: GKMatch) {
+        viewController.dismiss(animated: true)
+        self.match = match
+        match.delegate = self
+        // Sans hôte désigné par Game Center, on en choisit un de façon identique des deux côtés.
+        let remote = match.players.first?.gamePlayerID ?? ""
+        isHost = GKLocalPlayer.local.gamePlayerID < remote
+        didConnect()
+    }
+
+    func match(_ match: GKMatch, didReceive data: Data, fromRemotePlayer player: GKPlayer) {
+        receive(data)
+    }
+
+    func match(_ match: GKMatch, player: GKPlayer, didChange state: GKPlayerConnectionState) {
+        if state == .disconnected {
+            DispatchQueue.main.async { self.didDisconnect() }
+        }
     }
 }
 
@@ -99,15 +231,9 @@ extension MultiplayerService: MCSessionDelegate {
             guard session === self.session else { return }
             switch newState {
             case .connected:
-                // Une partie se joue à deux : on cesse d'être visible dès la connexion.
-                self.advertiser?.stopAdvertisingPeer()
-                self.browser?.stopBrowsingForPeers()
-                self.state = .connected
+                self.didConnect()
             case .notConnected:
-                if self.state == .connected {
-                    self.state = .idle
-                    self.onDisconnect?()
-                }
+                self.didDisconnect()
             default:
                 break
             }
@@ -115,14 +241,7 @@ extension MultiplayerService: MCSessionDelegate {
     }
 
     func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
-        guard let message = try? JSONDecoder().decode(NetMessage.self, from: data) else { return }
-        DispatchQueue.main.async {
-            if case .start(let alliance, let seed) = message {
-                self.onStart?(alliance, seed)
-            } else {
-                self.onMessage?(message)
-            }
-        }
+        receive(data)
     }
 
     func session(_ session: MCSession, didReceive stream: InputStream, withName streamName: String, fromPeer peerID: MCPeerID) {}
