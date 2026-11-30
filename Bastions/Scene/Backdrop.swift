@@ -43,7 +43,7 @@ final class Backdrop: SKNode {
         let islands: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [(0.12, 0.8, 0.55, 0.3), (0.5, 0.88, 0.4, 0.22), (0.86, 0.72, 0.7, 0.36), (0.68, 0.16, 0.5, 0.26)]
         for spec in islands {
             let island = SKSpriteNode(texture: Art.farIsland)
-            island.setScale(spec.2 * max(size.height / 420, 0.8))
+            island.setScale(spec.2 * max(min(size.width, size.height) / 420, 0.8))
             island.position = CGPoint(x: spec.0 * size.width, y: spec.1 * size.height)
             island.color = UIColor(hex: theme.top)
             island.colorBlendFactor = 1
@@ -61,7 +61,7 @@ final class Backdrop: SKNode {
         let span = size.width + 440
         for i in 0..<6 {
             let cloud = SKSpriteNode(texture: Art.cloud)
-            let scale = rng.range(0.6...1.5) * max(size.height / 420, 0.8)
+            let scale = rng.range(0.6...1.5) * max(min(size.width, size.height) / 420, 0.8)
             cloud.setScale(scale)
             cloud.color = UIColor(hex: theme.cloud)
             cloud.colorBlendFactor = 1

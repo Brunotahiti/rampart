@@ -5,6 +5,7 @@ struct CampaignMapView: View {
     @EnvironmentObject private var store: ProgressStore
     @State private var selected = 0
     @Environment(\.isNarrow) private var narrow
+    @Environment(\.isPortrait) private var portrait
 
     private let spacing: CGFloat = 150
     private let sidePadding: CGFloat = 24
@@ -19,7 +20,7 @@ struct CampaignMapView: View {
             VStack(spacing: 10) {
                 ScreenHeader(title: L("Campagne"), trailing: L("%lld étoiles", store.totalStars),
                              trailingIcon: "star.fill", trailingTint: Palette.gold) { router.go(.menu) }
-                HStack(spacing: 14) {
+                AdaptiveStack(spacing: 14) {
                     GeometryReader { geo in
                         ScrollViewReader { proxy in
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -57,7 +58,8 @@ struct CampaignMapView: View {
                     .panel()
 
                     LevelCard(index: selected)
-                        .frame(width: narrow ? 230 : 270)
+                        .frame(width: portrait ? nil : (narrow ? 230 : 270))
+                        .frame(maxWidth: portrait ? .infinity : nil)
                 }
             }
             .padding(.horizontal, 20)

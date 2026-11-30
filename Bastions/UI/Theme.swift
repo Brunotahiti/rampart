@@ -23,6 +23,32 @@ extension EnvironmentValues {
     }
 }
 
+private struct PortraitLayoutKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Vrai sur les grands écrans tenus en portrait (iPhone Duo déplié, iPad).
+    var isPortrait: Bool {
+        get { self[PortraitLayoutKey.self] }
+        set { self[PortraitLayoutKey.self] = newValue }
+    }
+}
+
+/// Côte à côte en paysage, l'un sous l'autre en portrait.
+struct AdaptiveStack<Content: View>: View {
+    @Environment(\.isPortrait) private var portrait
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = 12
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        let layout = portrait ? AnyLayout(VStackLayout(spacing: spacing))
+                              : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content() }
+    }
+}
+
 enum Palette {
     static let night = Color(hex: 0x0B1030)
     static let deep = Color(hex: 0x1A2260)

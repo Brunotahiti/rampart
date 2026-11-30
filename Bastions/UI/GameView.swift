@@ -93,7 +93,9 @@ struct GameView: View {
 /// en page dans un cadre de 600 pt de haut, puis agrandie d'un seul bloc. Les iPhone restent à 1.
 enum UIScale {
     static func factor(for size: CGSize) -> CGFloat {
-        let base = size.height > 600 ? size.height / 600 : 1
+        // Portrait : l'interface est mise en page sur 620 pt de large.
+        let base = size.height > size.width ? max(1, size.width / 620)
+                                            : (size.height > 600 ? size.height / 600 : 1)
         // Option d'accessibilité : toute l'interface grossit de 15 %.
         return base * ((ProgressStore.shared.data.settings.largeUI ?? false) ? 1.15 : 1)
     }
@@ -112,12 +114,15 @@ private struct GameScreen: View {
             let scale = UIScale.factor(for: geo.size)
             let virtual = CGSize(width: geo.size.width / scale, height: geo.size.height / scale)
             let narrow = virtual.width < 760
-            let panelWidth: CGFloat = narrow ? 134 : 152
+            // En portrait, les commandes passent sous le plateau : `panelWidth` vaut alors 0
+            // et la hauteur du bandeau est donnée par `GameScreen.portraitPanel`.
+            let portrait = geo.size.height > geo.size.width
+            let panelWidth: CGFloat = portrait ? 0 : (narrow ? 134 : 152)
             ZStack {
                 // La scène garde sa pleine résolution : seule l'interface est agrandie.
                 SpriteView(scene: scene, preferredFramesPerSecond: 60)
                     .ignoresSafeArea()
-                hud(virtual: virtual, narrow: narrow, panelWidth: panelWidth)
+                hud(virtual: virtual, narrow: narrow, panelWidth: panelWidth, portrait: portrait)
                     .environment(\.isNarrow, narrow)
                     .frame(width: virtual.width, height: virtual.height)
                     .scaleEffect(scale)
@@ -130,7 +135,7 @@ private struct GameScreen: View {
             .onAppear { applyInsets(geo, panelWidth, narrow, scale) }
             .onChange(of: geo.size) { _, _ in applyInsets(geo, panelWidth, narrow, scale) }
             .onChange(of: geo.safeAreaInsets) { _, _ in applyInsets(geo, panelWidth, narrow, scale) }
-            .onChange(of: scale) { _, new in applyInsets(geo, new * 760 > geo.size.width ? 134 : 152, new * 760 > geo.size.width, new) }
+            .onChange(of: scale) { _, _ in applyInsets(geo, panelWidth, narrow, scale) }
         }
         .task(id: session.banner?.id) {
             guard session.banner != nil else { return }
@@ -144,14 +149,20 @@ private struct GameScreen: View {
     }
 
     @ViewBuilder
-    private func hud(virtual: CGSize, narrow: Bool, panelWidth: CGFloat) -> some View {
+    private func hud(virtual: CGSize, narrow: Bool, panelWidth: CGFloat, portrait: Bool) -> some View {
         ZStack {
             VStack(spacing: 8) {
                 TopBar(session: session, narrow: narrow)
-                HStack(alignment: .top, spacing: 0) {
+                if portrait {
                     Spacer(minLength: 0)
-                    SidePanel(session: session)
-                        .frame(width: panelWidth)
+                    SidePanel(session: session, portrait: true)
+                        .frame(height: GameScreen.portraitPanel)
+                } else {
+                    HStack(alignment: .top, spacing: 0) {
+                        Spacer(minLength: 0)
+                        SidePanel(session: session)
+                            .frame(width: panelWidth)
+                    }
                 }
             }
             .padding(.horizontal, 8)
@@ -171,10 +182,11 @@ private struct GameScreen: View {
                             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.deep.opacity(0.95)))
                             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.gold, lineWidth: 2))
                             .frame(maxWidth: 440, alignment: .leading)
-                        Spacer(minLength: panelWidth + 16)
+                        Spacer(minLength: portrait ? 0 : panelWidth + 16)
                     }
                 }
                 .padding(10)
+                .padding(.bottom, portrait ? GameScreen.portraitPanel + 6 : 0)
                 .allowsHitTesting(false)
                 .transition(.opacity)
                 .id(step)
@@ -188,7 +200,7 @@ private struct GameScreen: View {
                 .padding(.horizontal, 30)
                 .padding(.vertical, 14)
                 .panel(radius: 22)
-                .offset(x: -panelWidth / 2, y: -virtual.height * 0.22)
+                .offset(x: -panelWidth / 2, y: -virtual.height * (portrait ? 0.3 : 0.22))
                 .allowsHitTesting(false)
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
@@ -217,9 +229,20 @@ private struct GameScreen: View {
         }
     }
 
-    /// Indique à la scène la zone laissée libre par la barre du haut et le panneau de droite.
+    static let portraitPanel: CGFloat = 216
+
+    /// Indique à la scène la zone laissée libre par la barre du haut et le panneau de commandes.
     private func applyInsets(_ geo: GeometryProxy, _ panelWidth: CGFloat, _ narrow: Bool, _ scale: CGFloat) {
         let safe = geo.safeAreaInsets
+        if geo.size.height > geo.size.width {
+            scene.insets = UIEdgeInsets(
+                top: safe.top + 58 * scale,
+                left: safe.leading + 2,
+                bottom: safe.bottom + (GameScreen.portraitPanel + 14) * scale,
+                right: safe.trailing + 2
+            )
+            return
+        }
         scene.insets = UIEdgeInsets(
             top: safe.top + 58 * scale,
             left: safe.leading + (narrow ? 2 : 8),
@@ -356,17 +379,36 @@ private struct WindBadge: View {
 
 private struct SidePanel: View {
     @ObservedObject var session: GameSession
+    var portrait = false
 
     var body: some View {
-        VStack(spacing: 8) {
-            if session.isBuilding {
-                buildControls
-            } else if session.phase == .siege {
-                siegeControls
+        Group {
+            if portrait {
+                // Bandeau du bas : deux colonnes côte à côte.
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(spacing: 8) {
+                        if session.isBuilding { buildTop } else if session.phase == .siege { siegeTop }
+                    }
+                    .frame(maxWidth: .infinity)
+                    VStack(spacing: 8) {
+                        if session.isBuilding { buildBottom } else if session.phase == .siege { siegeBottom }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            } else {
+                VStack(spacing: 8) {
+                    if session.isBuilding {
+                        buildTop
+                        buildBottom
+                    } else if session.phase == .siege {
+                        siegeTop
+                        siegeBottom
+                    }
+                }
             }
         }
         .padding(8)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: portrait ? .infinity : nil, maxHeight: .infinity, alignment: .top)
         .panel(radius: 16)
         .opacity(session.isBuilding || session.phase == .siege ? 1 : 0)
     }
@@ -385,7 +427,7 @@ private struct SidePanel: View {
     }
 
     @ViewBuilder
-    private var buildControls: some View {
+    private var buildTop: some View {
         HStack(spacing: 8) {
             slot(L("Active"), piece: session.currentPiece, active: session.tool == .piece)
             Button {
@@ -427,6 +469,10 @@ private struct SidePanel: View {
             .buttonStyle(BastionButtonStyle(kind: session.tool == .hammer ? .primary : .secondary, height: 44))
             .disabled(session.repairCharges == 0)
         }
+    }
+
+    @ViewBuilder
+    private var buildBottom: some View {
         VStack(spacing: 2) {
             Label(L("Pièces : %lld", session.piecesLeft), systemImage: "shippingbox.fill")
                 .foregroundStyle(session.piecesLeft > 0 ? Color.white : Palette.coral)
@@ -450,7 +496,7 @@ private struct SidePanel: View {
     }
 
     @ViewBuilder
-    private var siegeControls: some View {
+    private var siegeTop: some View {
         Label(L("Ennemis : %lld", session.enemiesRemaining), systemImage: "flag.fill")
             .font(.rounded(14))
             .foregroundStyle(Palette.coral)
@@ -477,6 +523,10 @@ private struct SidePanel: View {
                 .accessibilityValue(Text(!cannon.armed ? L("Verrouillé") : (cannon.ready ? L("Prêt") : L("Recharge"))))
             }
         }
+    }
+
+    @ViewBuilder
+    private var siegeBottom: some View {
         VStack(spacing: 2) {
             if session.hasTarget {
                 Text(L("Puissance %lld %%", session.aimPower))

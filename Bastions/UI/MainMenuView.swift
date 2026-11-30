@@ -3,6 +3,7 @@ import SwiftUI
 struct MainMenuView: View {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var store: ProgressStore
+    @Environment(\.isPortrait) private var portrait
 
     private var playSubtitle: String {
         if let saved = store.data.savedGame {
@@ -13,12 +14,12 @@ struct MainMenuView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let large = geo.size.height > 640
+            let large = geo.size.height > 640 && !portrait
             ZStack {
                 SkyBackground()
-                HStack(spacing: large ? 60 : (geo.size.width < 760 ? 12 : 28)) {
+                AdaptiveStack(spacing: portrait ? 30 : (large ? 60 : (geo.size.width < 760 ? 12 : 28))) {
                     VStack(spacing: 16) {
-                        LogoView(scale: large ? 1.5 : (geo.size.width < 760 ? 0.72 : 0.95))
+                        LogoView(scale: portrait ? 1.25 : (large ? 1.5 : (geo.size.width < 760 ? 0.72 : 0.95)))
                         HStack(spacing: geo.size.width < 760 ? 5 : 10) {
                             ShardChip(text: geo.size.width < 760 ? "\(store.data.shards)" : L("%lld éclats", store.data.shards))
                             HStack(spacing: 6) {
@@ -92,7 +93,7 @@ struct MainMenuView: View {
                                      tint: Palette.coral) { router.go(.multiplayer) }
                         }
                     }
-                    .frame(width: min(geo.size.width * (geo.size.width < 760 ? 0.56 : 0.5), 520))
+                    .frame(width: portrait ? min(geo.size.width - 48, 520) : min(geo.size.width * (geo.size.width < 760 ? 0.56 : 0.5), 520))
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)

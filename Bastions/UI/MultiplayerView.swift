@@ -6,6 +6,7 @@ struct MultiplayerView: View {
     @EnvironmentObject private var store: ProgressStore
     @ObservedObject private var net = MultiplayerService.shared
     @Environment(\.isNarrow) private var narrow
+    @Environment(\.isPortrait) private var portrait
     /// 0 duel, 1 alliance, 2 citadelle commune.
     @State private var kind = 0
 
@@ -25,7 +26,7 @@ struct MultiplayerView: View {
                     net.stop()
                     router.go(.menu)
                 }
-                HStack(alignment: .top, spacing: 14) {
+                AdaptiveStack(alignment: .top, spacing: 14) {
                     ScrollView {
                         VStack(spacing: 8) {
                             modeCard(0, title: L("Duel — 1 contre 1"), icon: "figure.fencing",
@@ -72,7 +73,8 @@ struct MultiplayerView: View {
                         }
                     }
                     .padding(12)
-                    .frame(width: narrow ? 210 : 260)
+                    .frame(width: portrait ? nil : (narrow ? 210 : 260))
+                    .frame(maxWidth: portrait ? .infinity : nil)
                     .frame(maxHeight: .infinity)
                     .panel()
                 }

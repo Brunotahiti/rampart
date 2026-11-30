@@ -87,7 +87,7 @@ struct PauseOverlay: View {
                 .panel()
                 .padding(16)
             } else {
-                HStack(alignment: .top, spacing: 16) {
+                AdaptiveStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 10) {
                         Text("Pause").font(.rounded(28, .heavy)).foregroundStyle(.white)
                         Text(session.mode.title)
@@ -130,7 +130,7 @@ struct PauseOverlay: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Réglages").font(.rounded(20)).foregroundStyle(.white)
-                        SettingsControls()
+                        SettingsControls(compact: true)
                     }
                     .frame(maxWidth: 420)
                 }
@@ -175,7 +175,7 @@ struct ResultOverlay: View {
     var body: some View {
         ZStack {
             Dimmer()
-            HStack(spacing: 20) {
+            AdaptiveStack(spacing: 20) {
                 VStack(spacing: 8) {
                     Text(title)
                         .font(.rounded(34, .heavy))

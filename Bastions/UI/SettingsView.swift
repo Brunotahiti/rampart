@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Commandes de réglage, partagées par l'écran Réglages et le menu de pause.
 struct SettingsControls: View {
+    /// Version courte pour le menu de pause : son, vibrations et effets seulement.
+    var compact = false
     @Environment(\.isNarrow) private var narrow
     @EnvironmentObject private var store: ProgressStore
 
@@ -15,6 +17,7 @@ struct SettingsControls: View {
             Toggle(isOn: $store.data.settings.reduceEffects) {
                 Label("Réduire les effets visuels", systemImage: "sparkles")
             }
+            if !compact {
             HStack(spacing: 12) {
                 Label("Difficulté", systemImage: "flame.fill")
                     .lineLimit(1)
@@ -51,6 +54,7 @@ struct SettingsControls: View {
                 }
             )) {
                 Label("Classements Game Center", systemImage: "trophy.fill")
+            }
             }
         }
         .font(.rounded(16, .semibold))

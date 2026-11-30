@@ -21,8 +21,8 @@ targets:
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         UIStatusBarHidden: true
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown]
         NSLocalNetworkUsageDescription: Bastions utilise le réseau local pour relier deux appareils proches en mode deux joueurs.
         NSBluetoothAlwaysUsageDescription: Bastions utilise le Bluetooth pour relier deux appareils proches en mode deux joueurs.
         NSBonjourServices: [_bastions-duo._tcp, _bastions-duo._udp]

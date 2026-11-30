@@ -34,8 +34,18 @@ final class AppRouter: ObservableObject {
     }
 }
 
+/// Le portrait n'est autorisé que sur les grands écrans (iPhone Duo déplié, iPad) :
+/// sur un iPhone classique, le plateau y serait trop petit pour être jouable.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        let bounds = window?.windowScene?.screen.bounds ?? UIScreen.main.bounds
+        return min(bounds.width, bounds.height) >= 600 ? .all : .landscape
+    }
+}
+
 @main
 struct BastionsApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var router = AppRouter()
     @StateObject private var store = ProgressStore.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -73,6 +83,7 @@ struct RootView: View {
             let scale = isInGame ? 1 : UIScale.factor(for: geo.size)
             content
                 .environment(\.isNarrow, geo.size.width / scale < 760)
+                .environment(\.isPortrait, geo.size.height > geo.size.width)
                 .frame(width: geo.size.width / scale, height: geo.size.height / scale)
                 .scaleEffect(scale)
                 .frame(width: geo.size.width, height: geo.size.height)
