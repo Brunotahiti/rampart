@@ -1,0 +1,119 @@
+:root {
+  --night: #0b1030;
+  --deep: #1a2260;
+  --turquoise: #2ed3c6;
+  --gold: #f5b94a;
+  --mist: #dce4f5;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--mist);
+  font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+a { color: var(--turquoise); }
+
+.hero {
+  position: relative;
+  min-height: 78vh;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.hero-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(11, 16, 48, 0.15) 30%, var(--night) 96%);
+}
+
+.hero-text {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 0 20px 48px;
+  max-width: 720px;
+}
+
+.icon { border-radius: 22%; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); }
+
+h1 {
+  margin: 12px 0 0;
+  font-size: clamp(44px, 9vw, 84px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+  line-height: 1.05;
+}
+
+.subtitle {
+  margin: 4px 0 18px;
+  color: var(--turquoise);
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.pitch { font-size: 21px; font-weight: 600; color: #fff; margin: 0 0 10px; }
+.status { margin: 0; opacity: 0.85; }
+
+main { max-width: 980px; margin: 0 auto; padding: 24px 20px 40px; }
+
+h2 { color: #fff; font-size: 26px; margin: 34px 0 10px; }
+
+.features { padding-left: 20px; }
+.features li { margin: 6px 0; }
+.features strong { color: var(--gold); }
+
+.shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 34px;
+}
+
+.shots img {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  justify-content: center;
+  padding: 26px 20px 40px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+/* Page de texte (confidentialité) */
+.page main { max-width: 720px; padding-top: 40px; }
+.page h1 {
+  font-size: 34px;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
+  margin-top: 20px;
+}
+.page hr { border: 0; border-top: 1px solid rgba(255, 255, 255, 0.15); margin: 40px 0; }
+.date { opacity: 0.7; font-size: 15px; }
