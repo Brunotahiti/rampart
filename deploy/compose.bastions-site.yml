@@ -1,0 +1,40 @@
+# Site web de Bastions (présentation, assistance, confidentialité) servi par nginx derrière Traefik, sous https://manaprocess.com/bastions/
+# Sur le VPS : ce fichier est /opt/bastions-site/compose.yml, les pages sont dans /opt/bastions-site/site/.
+name: bastions-site
+services:
+  bastions-site:
+    image: nginx:alpine
+    container_name: bastions-site
+    restart: unless-stopped
+    environment:
+      TZ: Pacific/Tahiti
+    volumes:
+      - /opt/bastions-site/site:/usr/share/nginx/html:ro
+    networks:
+      - traefik
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik
+      # Servi sous https://manaprocess.com/bastions/ : cette règle, plus précise que celle du site vitrine, passe avant elle.
+      # Le certificat de manaprocess.com est celui que le site vitrine obtient déjà.
+      traefik.http.routers.bastions-site.rule: (Host(`manaprocess.com`) || Host(`www.manaprocess.com`)) && (Path(`/bastions`) || PathPrefix(`/bastions/`))
+      traefik.http.routers.bastions-site.entrypoints: websecure
+      traefik.http.routers.bastions-site.tls: "true"
+      traefik.http.routers.bastions-site.middlewares: bastions-www,bastions-barre,bastions-prefixe
+      # www.manaprocess.com → manaprocess.com
+      traefik.http.middlewares.bastions-www.redirectregex.regex: ^https?://www\.manaprocess\.com/(.*)
+      traefik.http.middlewares.bastions-www.redirectregex.replacement: https://manaprocess.com/$${1}
+      traefik.http.middlewares.bastions-www.redirectregex.permanent: "true"
+      # /bastions → /bastions/ pour que les liens relatifs des pages fonctionnent
+      traefik.http.middlewares.bastions-barre.redirectregex.regex: ^(https?://[^/]+/bastions)$$
+      traefik.http.middlewares.bastions-barre.redirectregex.replacement: $${1}/
+      traefik.http.middlewares.bastions-barre.redirectregex.permanent: "true"
+      traefik.http.middlewares.bastions-prefixe.stripprefix.prefixes: /bastions
+      traefik.http.services.bastions-site.loadbalancer.server.port: "80"
+networks:
+  traefik:
+    external: true

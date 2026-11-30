@@ -24,8 +24,19 @@ Justification : la progression et les réglages sont enregistrés uniquement sur
 (UserDefaults). Le fichier `Bastions/PrivacyInfo.xcprivacy` le déclare (motif CA92.1).
 Game Center est facultatif, désactivé par défaut, et géré par Apple.
 
-Une adresse de politique de confidentialité reste obligatoire : une page qui reprend les
-trois lignes ci-dessus suffit.
+
+Adresses à saisir dans App Store Connect :
+
+| Champ | Adresse |
+| --- | --- |
+| URL de politique de confidentialité | https://manaprocess.com/bastions/confidentialite.html |
+| URL d'assistance | https://manaprocess.com/bastions/ |
+| URL marketing (facultatif) | https://manaprocess.com/bastions/ |
+
+Le site est le dossier `docs/`. Il est servi par le conteneur `bastions-site` du VPS
+(`/opt/bastions-site/`, compose versionné dans `deploy/compose.bastions-site.yml`). Pour le
+mettre à jour : `rsync -a --delete --exclude .nojekyll docs/ manaprocess.cloud:/opt/bastions-site/site/`.
+Une copie est aussi publiée par GitHub Pages sur https://brunotahiti.github.io/rampart/.
 
 ## 3. Game Center
 
