@@ -1,0 +1,250 @@
+import SwiftUI
+
+private struct Dimmer: View {
+    var body: some View {
+        Color.black.opacity(0.6).ignoresSafeArea()
+    }
+}
+
+struct UpgradeChoiceOverlay: View {
+    @ObservedObject var session: GameSession
+
+    var body: some View {
+        ZStack {
+            Dimmer()
+            VStack(spacing: 14) {
+                Text("Vague repoussée !")
+                    .font(.rounded(28, .heavy)).foregroundStyle(Palette.gold)
+                Text("Choisis une amélioration pour la suite de la partie")
+                    .font(.rounded(16, .semibold)).foregroundStyle(.white)
+                HStack(spacing: 12) {
+                    ForEach(session.upgradeChoices) { kind in
+                        Button {
+                            session.chooseUpgrade(kind)
+                        } label: {
+                            VStack(spacing: 8) {
+                                Image(systemName: kind.icon)
+                                    .font(.system(size: 30, weight: .bold))
+                                    .foregroundStyle(kind.tint)
+                                Text(kind.title)
+                                    .font(.rounded(17)).foregroundStyle(.white)
+                                    .multilineTextAlignment(.center)
+                                Text(kind.summary)
+                                    .font(.rounded(13, .medium))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("Niveau \(session.upgrades[kind]) → \(session.upgrades[kind] + 1)")
+                                    .font(.rounded(13)).foregroundStyle(kind.tint)
+                            }
+                            .padding(14)
+                            .frame(maxWidth: 230)
+                            .frame(height: 210)
+                            .panel()
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressScaleStyle())
+                    }
+                }
+            }
+            .padding(20)
+        }
+    }
+}
+
+struct PressScaleStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .brightness(configuration.isPressed ? 0.08 : 0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+struct PauseOverlay: View {
+    @ObservedObject var session: GameSession
+    @EnvironmentObject private var router: AppRouter
+    @State private var showHelp = false
+
+    var body: some View {
+        ZStack {
+            Dimmer()
+            if showHelp {
+                VStack(spacing: 10) {
+                    ScrollView {
+                        HelpContent().padding(16)
+                    }
+                    Button("Retour") { showHelp = false }
+                        .buttonStyle(BastionButtonStyle(kind: .primary, height: 46))
+                        .frame(width: 200)
+                        .padding(.bottom, 12)
+                }
+                .frame(maxWidth: 700)
+                .panel()
+                .padding(16)
+            } else {
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(spacing: 10) {
+                        Text("Pause").font(.rounded(28, .heavy)).foregroundStyle(.white)
+                        Text(session.mode.title)
+                            .font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.7))
+                        Button {
+                            AudioManager.shared.play(.tap)
+                            session.paused = false
+                        } label: {
+                            Label("Reprendre", systemImage: "play.fill")
+                        }
+                        .buttonStyle(BastionButtonStyle(kind: .primary, height: 50))
+                        Button {
+                            showHelp = true
+                        } label: {
+                            Label("Aide", systemImage: "questionmark.circle.fill")
+                        }
+                        .buttonStyle(BastionButtonStyle(kind: .secondary, height: 46))
+                        Button {
+                            router.play(.new(session.mode))
+                        } label: {
+                            Label("Recommencer", systemImage: "arrow.counterclockwise")
+                        }
+                        .buttonStyle(BastionButtonStyle(kind: .secondary, height: 46))
+                        Button {
+                            router.go(.menu)
+                        } label: {
+                            Label("Menu principal", systemImage: "house.fill")
+                        }
+                        .buttonStyle(BastionButtonStyle(kind: .quiet, height: 46))
+                        Text("La partie est sauvegardée au début de chaque phase.")
+                            .font(.rounded(12, .medium))
+                            .foregroundStyle(.white.opacity(0.6))
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(width: 240)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Réglages").font(.rounded(20)).foregroundStyle(.white)
+                        SettingsControls()
+                    }
+                    .frame(maxWidth: 420)
+                }
+                .padding(18)
+                .panel(radius: 22)
+                .padding(12)
+            }
+        }
+    }
+}
+
+struct ResultOverlay: View {
+    @ObservedObject var session: GameSession
+    let result: GameResult
+    @EnvironmentObject private var router: AppRouter
+    @State private var starsShown = 0
+
+    private var title: String {
+        if session.mode == .survival { return "Citadelle tombée" }
+        return result.victory ? "Victoire !" : "Défaite"
+    }
+
+    private var subtitle: String {
+        if session.mode == .survival {
+            return "Tu as tenu \(result.wavesCleared) vague\(result.wavesCleared > 1 ? "s" : "")."
+        }
+        return result.victory ? "Le cristal est sauvé." : "Le cristal s’est éteint."
+    }
+
+    private var nextLevel: Int? {
+        guard result.victory, case .campaign(let index) = session.mode,
+              index + 1 < LevelCatalog.campaign.count else { return nil }
+        return index + 1
+    }
+
+    var body: some View {
+        ZStack {
+            Dimmer()
+            HStack(spacing: 20) {
+                VStack(spacing: 8) {
+                    Text(title)
+                        .font(.rounded(34, .heavy))
+                        .foregroundStyle(result.victory ? Palette.gold : Palette.coral)
+                    Text(subtitle).font(.rounded(16, .semibold)).foregroundStyle(.white)
+                    if result.victory {
+                        HStack(spacing: 8) {
+                            ForEach(0..<3, id: \.self) { i in
+                                Image(systemName: i < result.stars ? "star.fill" : "star")
+                                    .font(.system(size: 38, weight: .bold))
+                                    .foregroundStyle(i < result.stars ? Palette.gold : Color.white.opacity(0.25))
+                                    .scaleEffect(i < starsShown || i >= result.stars ? 1 : 0.2)
+                                    .opacity(i < starsShown || i >= result.stars ? 1 : 0)
+                            }
+                        }
+                        .padding(.top, 4)
+                    }
+                    Text("\(result.score)")
+                        .font(.rounded(44, .heavy)).monospacedDigit().foregroundStyle(.white)
+                    if result.isBest {
+                        Label("Nouveau record !", systemImage: "trophy.fill")
+                            .font(.rounded(15)).foregroundStyle(Palette.gold)
+                    } else {
+                        Text("Record : \(result.best)")
+                            .font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.7))
+                    }
+                }
+                .frame(maxWidth: .infinity)
+
+                VStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        row("flag.fill", "Vagues repoussées", "\(result.wavesCleared)", Palette.coral)
+                        row("scope", "Engins détruits", "\(result.enemiesDestroyed)", Palette.turquoise)
+                        row("diamond.fill", "État du cristal", "\(result.crystalPercent) %", Palette.violet)
+                        row("sparkles", "Récompense", "+\(result.shards) éclats", Palette.gold)
+                    }
+                    .padding(.bottom, 4)
+                    if let next = nextLevel {
+                        Button {
+                            router.play(.new(.campaign(next)))
+                        } label: {
+                            Label("Niveau suivant", systemImage: "forward.fill")
+                        }
+                        .buttonStyle(BastionButtonStyle(kind: .primary, height: 50))
+                    }
+                    Button {
+                        router.play(.new(session.mode))
+                    } label: {
+                        Label("Rejouer", systemImage: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(BastionButtonStyle(kind: nextLevel == nil ? .primary : .secondary, height: 46))
+                    Button {
+                        router.go(.menu)
+                    } label: {
+                        Label("Menu principal", systemImage: "house.fill")
+                    }
+                    .buttonStyle(BastionButtonStyle(kind: .quiet, height: 46))
+                }
+                .frame(width: 280)
+            }
+            .padding(22)
+            .frame(maxWidth: 680)
+            .panel(radius: 24)
+            .padding(12)
+        }
+        .onAppear {
+            for i in 0..<result.stars {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35 + Double(i) * 0.3) {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.55)) { starsShown = i + 1 }
+                    AudioManager.shared.play(.repair)
+                    Haptics.light()
+                }
+            }
+        }
+    }
+
+    private func row(_ icon: String, _ label: String, _ value: String, _ tint: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).foregroundStyle(tint).frame(width: 22)
+            Text(label).foregroundStyle(.white.opacity(0.8))
+            Spacer(minLength: 6)
+            Text(value).foregroundStyle(.white).monospacedDigit()
+        }
+        .font(.rounded(15, .semibold))
+    }
+}

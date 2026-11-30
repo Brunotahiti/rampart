@@ -1,0 +1,435 @@
+import SpriteKit
+import SwiftUI
+
+/// Possède la session et sa scène pour toute la durée d'une partie.
+final class GameController: ObservableObject {
+    let session: GameSession
+    let scene: GameScene
+
+    init(launch: GameLaunch) {
+        let store = ProgressStore.shared
+        switch launch {
+        case .resume:
+            if let saved = store.data.savedGame {
+                session = GameSession(mode: saved.mode, store: store, saved: saved)
+            } else {
+                session = GameSession(mode: .campaign(store.nextCampaignIndex), store: store)
+            }
+        case .new(let mode):
+            session = GameSession(mode: mode, store: store)
+        }
+        scene = GameScene(session: session)
+        #if DEBUG
+        startDemoIfRequested()
+        #endif
+    }
+
+    #if DEBUG
+    /// `-debugDemo` : ferme l'enceinte, lance le siège et tire automatiquement, pour les captures d'écran.
+    /// `-debugDemoFull` enchaîne aussi les choix d'amélioration jusqu'à la fin de la partie.
+    private func startDemoIfRequested() {
+        let arguments = ProcessInfo.processInfo.arguments
+        let full = arguments.contains("-debugDemoFull")
+        guard full || arguments.contains("-debugDemo") else { return }
+        Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+            let session = self.session
+            if session.isBuilding, session.secondsLeft > 0 {
+                // Avec `-debugDemoPlace`, passe d'abord par les vraies commandes du joueur
+                // (pose, annulation, rotation), puis comble directement ce qui reste ouvert.
+                let gaps = session.level.ringCells().filter { session.land.contains($0) && session.walls[$0] == nil }
+                if arguments.contains("-debugDemoPlace") {
+                    if let first = gaps.first, session.place(at: first) {
+                        session.undo()
+                        session.rotate()
+                    }
+                    for cell in gaps where session.walls[cell] == nil {
+                        session.place(at: cell)
+                    }
+                }
+                for cell in gaps where session.walls[cell] == nil {
+                    session.walls[cell] = session.upgrades.wallMaxHP
+                }
+                session.recomputeTerritory()
+                session.finishBuilding()
+            } else if session.phase == .siege, let enemy = session.enemies.first {
+                if session.selectedCannon == nil, let cannon = session.cannons.first {
+                    session.selectCannon(cannon.id)
+                }
+                // Vise en amont du vent, comme le ferait un joueur attentif.
+                let origin = session.cannons.first(where: { $0.id == session.selectedCannon })?.cell.center ?? .zero
+                let flight = session.ballistics(from: origin, aim: enemy.pos).duration
+                session.setTarget(CGPoint(x: enemy.pos.x - session.wind.dx * flight, y: enemy.pos.y - session.wind.dy * flight))
+                session.fire()
+            } else if full, session.phase == .upgradeChoice, let choice = session.upgradeChoices.first {
+                session.chooseUpgrade(choice)
+            }
+        }
+    }
+    #endif
+}
+
+struct GameView: View {
+    @StateObject private var controller: GameController
+
+    init(launch: GameLaunch) {
+        _controller = StateObject(wrappedValue: GameController(launch: launch))
+    }
+
+    var body: some View {
+        GameScreen(scene: controller.scene, session: controller.session)
+    }
+}
+
+private struct GameScreen: View {
+    let scene: GameScene
+    @ObservedObject var session: GameSession
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var bannerShown = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let large = geo.size.height > 600
+            let panelWidth: CGFloat = large ? 200 : 152
+            ZStack {
+                SpriteView(scene: scene, preferredFramesPerSecond: 60)
+                    .ignoresSafeArea()
+
+                VStack(spacing: 8) {
+                    TopBar(session: session)
+                    HStack(alignment: .top, spacing: 0) {
+                        Spacer(minLength: 0)
+                        SidePanel(session: session, large: large)
+                            .frame(width: panelWidth)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.top, 6)
+                .padding(.bottom, 4)
+
+                if let step = session.tutorial {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Label(step.text, systemImage: "hand.tap.fill")
+                                .font(.rounded(15, .semibold))
+                                .foregroundStyle(.white)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.deep.opacity(0.95)))
+                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.gold, lineWidth: 2))
+                                .frame(maxWidth: 440, alignment: .leading)
+                            Spacer(minLength: panelWidth + 16)
+                        }
+                    }
+                    .padding(10)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                    .id(step)
+                }
+
+                if bannerShown, let banner = session.banner, session.result == nil {
+                    VStack(spacing: 2) {
+                        Text(banner.title).font(.rounded(30, .heavy)).foregroundStyle(Palette.gold)
+                        Text(banner.subtitle).font(.rounded(16, .semibold)).foregroundStyle(.white)
+                    }
+                    .padding(.horizontal, 30)
+                    .padding(.vertical, 14)
+                    .panel(radius: 22)
+                    .offset(x: -panelWidth / 2, y: -geo.size.height * 0.22)
+                    .allowsHitTesting(false)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                }
+
+                if session.phase == .upgradeChoice {
+                    UpgradeChoiceOverlay(session: session)
+                        .transition(.opacity)
+                }
+                if session.paused && session.result == nil {
+                    PauseOverlay(session: session)
+                        .transition(.opacity)
+                }
+                if let result = session.result {
+                    ResultOverlay(session: session, result: result)
+                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                }
+            }
+            .animation(.easeInOut(duration: 0.25), value: session.paused)
+            .animation(.easeInOut(duration: 0.25), value: session.phase)
+            .animation(.easeInOut(duration: 0.25), value: session.tutorial)
+            .animation(.spring(response: 0.4, dampingFraction: 0.75), value: bannerShown)
+            .onAppear { applyInsets(geo, panelWidth) }
+            .onChange(of: geo.size) { _, _ in applyInsets(geo, panelWidth) }
+        }
+        .task(id: session.banner?.id) {
+            guard session.banner != nil else { return }
+            bannerShown = true
+            try? await Task.sleep(nanoseconds: 1_700_000_000)
+            bannerShown = false
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active && session.result == nil { session.paused = true }
+        }
+    }
+
+    /// Indique à la scène la zone laissée libre par la barre du haut et le panneau de droite.
+    private func applyInsets(_ geo: GeometryProxy, _ panelWidth: CGFloat) {
+        let safe = geo.safeAreaInsets
+        scene.insets = UIEdgeInsets(
+            top: safe.top + 58,
+            left: safe.leading + 8,
+            bottom: safe.bottom + 6,
+            right: safe.trailing + panelWidth + 16
+        )
+    }
+}
+
+// MARK: Barre du haut
+
+private struct TopBar: View {
+    @ObservedObject var session: GameSession
+
+    private var phaseTitle: String {
+        switch session.phase {
+        case .build: return "Construction"
+        case .siege: return "Siège"
+        case .repair: return "Réparation"
+        case .upgradeChoice: return "Amélioration"
+        case .finished: return "Terminé"
+        }
+    }
+
+    private var waveText: String {
+        if let total = session.totalWaves {
+            return "Vague \(min(session.waveIndex + 1, total))/\(total)"
+        }
+        return "Vague \(session.waveIndex + 1)"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button {
+                AudioManager.shared.play(.tap)
+                session.paused = true
+            } label: {
+                Image(systemName: "pause.fill").font(.system(size: 18, weight: .bold))
+            }
+            .buttonStyle(BastionButtonStyle(kind: .quiet, height: 44))
+            .frame(width: 52)
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text(phaseTitle).font(.rounded(16)).foregroundStyle(.white)
+                Text(waveText).font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.7))
+            }
+
+            HStack(spacing: 5) {
+                Image(systemName: "timer")
+                Text("\(session.secondsLeft) s").monospacedDigit()
+            }
+            .font(.rounded(18))
+            .foregroundStyle(session.secondsLeft <= 5 ? Palette.coral : .white)
+
+            Spacer(minLength: 4)
+
+            HStack(spacing: 6) {
+                Image(systemName: session.shieldActive ? "shield.lefthalf.filled" : "diamond.fill")
+                    .foregroundStyle(Palette.turquoise)
+                GeometryReader { bar in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.15))
+                        Capsule()
+                            .fill(LinearGradient(colors: session.crystalHP > 35 ? [Palette.turquoise, Palette.violet] : [Palette.coral, Palette.gold],
+                                                 startPoint: .leading, endPoint: .trailing))
+                            .frame(width: max(6, bar.size.width * CGFloat(session.crystalHP) / CGFloat(GameSession.crystalMaxHP)))
+                    }
+                }
+                .frame(width: 96, height: 10)
+                Text("\(session.crystalHP)").font(.rounded(16)).monospacedDigit().foregroundStyle(.white)
+                    .fixedSize()
+            }
+            .animation(.easeOut(duration: 0.25), value: session.crystalHP)
+
+            WindBadge(strength: session.windStrength, angle: session.windAngle)
+
+            HStack(spacing: 5) {
+                Image(systemName: "trophy.fill").foregroundStyle(Palette.gold)
+                Text("\(session.score)").monospacedDigit().foregroundStyle(.white)
+            }
+            .font(.rounded(16))
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 48)
+        .panel(radius: 16)
+    }
+}
+
+private struct WindBadge: View {
+    let strength: Int
+    let angle: Double
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "wind").foregroundStyle(Palette.mist)
+            if strength == 0 {
+                Text("Calme")
+            } else {
+                // SwiftUI a l'axe y vers le bas, d'où l'angle inversé par rapport au plateau.
+                Image(systemName: "arrow.right")
+                    .rotationEffect(.radians(-angle))
+                    .foregroundStyle(Palette.gold)
+                Text("\(strength)").monospacedDigit()
+            }
+        }
+        .font(.rounded(15))
+        .foregroundStyle(.white)
+    }
+}
+
+// MARK: Panneau de commandes
+
+private struct SidePanel: View {
+    @ObservedObject var session: GameSession
+    let large: Bool
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if session.isBuilding {
+                buildControls
+            } else if session.phase == .siege {
+                siegeControls
+            }
+        }
+        .padding(8)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .panel(radius: 16)
+        .opacity(session.isBuilding || session.phase == .siege ? 1 : 0)
+    }
+
+    private func slot(_ title: String, piece: Piece, active: Bool) -> some View {
+        VStack(spacing: 3) {
+            Text(title).font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.75))
+            PieceView(piece: piece, cell: 12, color: active ? Palette.turquoise : Palette.mist)
+                .frame(width: 52, height: 40)
+        }
+        .frame(maxWidth: .infinity, minHeight: 62)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(active ? 0.14 : 0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(active ? Palette.turquoise : Color.white.opacity(0.15), lineWidth: active ? 2 : 1))
+        .opacity(session.piecesLeft > 0 ? 1 : 0.35)
+    }
+
+    @ViewBuilder
+    private var buildControls: some View {
+        HStack(spacing: 8) {
+            slot("Active", piece: session.currentPiece, active: session.tool == .piece)
+            Button {
+                session.swapPieces()
+            } label: {
+                slot("Suivante", piece: session.nextPiece, active: false)
+            }
+            .buttonStyle(.plain)
+            .disabled(session.piecesLeft == 0)
+        }
+        HStack(spacing: 8) {
+            Button {
+                session.rotate()
+            } label: {
+                VStack(spacing: 1) {
+                    Image(systemName: "rotate.right.fill").font(.system(size: 17, weight: .bold))
+                    Text("Pivoter").font(.rounded(12))
+                }
+            }
+            .buttonStyle(BastionButtonStyle(kind: .secondary, height: 48))
+            Button {
+                session.undo()
+            } label: {
+                VStack(spacing: 1) {
+                    Image(systemName: "arrow.uturn.backward").font(.system(size: 17, weight: .bold))
+                    Text("Annuler").font(.rounded(12))
+                }
+            }
+            .buttonStyle(BastionButtonStyle(kind: .secondary, height: 48))
+            .disabled(!session.canUndo)
+        }
+        if session.phase == .repair {
+            Button {
+                AudioManager.shared.play(.tap)
+                session.tool = session.tool == .hammer ? .piece : .hammer
+            } label: {
+                Label("Marteau ×\(session.repairCharges)", systemImage: "hammer.fill").font(.rounded(15))
+            }
+            .buttonStyle(BastionButtonStyle(kind: session.tool == .hammer ? .primary : .secondary, height: 44))
+            .disabled(session.repairCharges == 0)
+        }
+        VStack(spacing: 2) {
+            Label("Pièces : \(session.piecesLeft)", systemImage: "shippingbox.fill")
+                .foregroundStyle(session.piecesLeft > 0 ? Color.white : Palette.coral)
+            Label(session.enclosed ? "Enceinte fermée" : "Enceinte ouverte",
+                  systemImage: session.enclosed ? "checkmark.shield.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(session.enclosed ? Palette.turquoise : Palette.coral)
+        }
+        .font(.rounded(13))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        Spacer(minLength: 0)
+        Button {
+            AudioManager.shared.play(.tap)
+            session.finishBuilding()
+        } label: {
+            Label("Terminer", systemImage: "checkmark")
+        }
+        .buttonStyle(BastionButtonStyle(kind: .primary, height: large ? 60 : 50))
+    }
+
+    @ViewBuilder
+    private var siegeControls: some View {
+        Label("Ennemis : \(session.enemiesRemaining)", systemImage: "flag.fill")
+            .font(.rounded(14))
+            .foregroundStyle(Palette.coral)
+        Text("Canons").font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.75))
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+            ForEach(session.cannonStates) { cannon in
+                let selected = session.selectedCannon == cannon.id
+                Button {
+                    session.selectCannon(cannon.id)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: cannon.alive ? "scope" : "xmark")
+                        Text("\(cannon.id + 1)")
+                    }
+                    .font(.rounded(16))
+                    .foregroundStyle(cannon.alive ? (cannon.ready ? Palette.turquoise : Color.white.opacity(0.5)) : Palette.coral)
+                }
+                .buttonStyle(BastionButtonStyle(kind: selected ? .secondary : .quiet, height: 44))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(selected ? Palette.turquoise : .clear, lineWidth: 2))
+                .disabled(!cannon.alive)
+            }
+        }
+        VStack(spacing: 2) {
+            if session.hasTarget {
+                Text("Puissance \(session.aimPower) %")
+                Text("Angle \(session.aimAngle)°")
+            } else {
+                Text(session.selectedCannon == nil ? "Touche un canon" : "Touche une cible")
+                    .foregroundStyle(Palette.gold)
+            }
+        }
+        .font(.rounded(14))
+        .foregroundStyle(.white)
+        .frame(minHeight: 38)
+        Spacer(minLength: 0)
+        Button {
+            session.fire()
+        } label: {
+            Label("FEU", systemImage: "flame.fill").font(.rounded(22, .heavy))
+        }
+        .buttonStyle(BastionButtonStyle(kind: .danger, height: large ? 84 : 66))
+        .disabled(!session.canFire)
+    }
+}

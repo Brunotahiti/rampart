@@ -1,0 +1,105 @@
+import SwiftUI
+
+enum GameLaunch: Hashable {
+    case new(GameMode)
+    case resume
+}
+
+enum Screen: Equatable {
+    case splash, menu, campaign, upgrades, settings, help
+    /// Le jeton force la recréation de l'écran de jeu à chaque nouvelle partie.
+    case game(GameLaunch, Int)
+}
+
+final class AppRouter: ObservableObject {
+    @Published var screen: Screen = .splash
+    private var token = 0
+
+    func go(_ screen: Screen) {
+        AudioManager.shared.play(.tap)
+        withAnimation(.easeInOut(duration: 0.3)) {
+            self.screen = screen
+        }
+    }
+
+    func play(_ launch: GameLaunch) {
+        token += 1
+        go(.game(launch, token))
+    }
+}
+
+@main
+struct BastionsApp: App {
+    @StateObject private var router = AppRouter()
+    @StateObject private var store = ProgressStore.shared
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        AudioManager.shared.start()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(router)
+                .environmentObject(store)
+                .preferredColorScheme(.dark)
+                .statusBarHidden()
+                .persistentSystemOverlays(.hidden)
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { AudioManager.shared.resume() }
+                }
+        }
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        ZStack {
+            Palette.night.ignoresSafeArea()
+            switch router.screen {
+            case .splash:
+                SplashView().transition(.opacity)
+            case .menu:
+                MainMenuView().transition(.opacity)
+            case .campaign:
+                CampaignMapView().transition(.opacity.combined(with: .move(edge: .trailing)))
+            case .upgrades:
+                UpgradesView().transition(.opacity.combined(with: .move(edge: .trailing)))
+            case .settings:
+                SettingsView().transition(.opacity.combined(with: .move(edge: .trailing)))
+            case .help:
+                HelpView().transition(.opacity.combined(with: .move(edge: .trailing)))
+            case .game(let launch, let token):
+                GameView(launch: launch).id(token).transition(.opacity)
+            }
+        }
+        #if DEBUG
+        .onAppear(perform: applyDebugArguments)
+        #endif
+    }
+
+    #if DEBUG
+    /// Raccourcis de développement : `-debugScreen campaign`, `-debugScreen level3`, etc.
+    private func applyDebugArguments() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-debugScreen"), arguments.indices.contains(index + 1) else { return }
+        let name = arguments[index + 1]
+        switch name {
+        case "menu": router.screen = .menu
+        case "campaign": router.screen = .campaign
+        case "upgrades": router.screen = .upgrades
+        case "settings": router.screen = .settings
+        case "help": router.screen = .help
+        case "survival": router.screen = .game(.new(.survival), 0)
+        case "daily": router.screen = .game(.new(.daily(LevelCatalog.todayKey())), 0)
+        default:
+            if name.hasPrefix("level"), let number = Int(name.dropFirst(5)) {
+                router.screen = .game(.new(.campaign(number - 1)), 0)
+            }
+        }
+    }
+    #endif
+}

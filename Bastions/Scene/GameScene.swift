@@ -1,0 +1,662 @@
+import SpriteKit
+import UIKit
+
+/// Dessine la partie et relaie les touchers. Toute la logique vit dans `GameSession`.
+final class GameScene: SKScene {
+    let session: GameSession
+
+    /// Marges réservées à l'interface SwiftUI, fournies par l'écran de jeu.
+    var insets = UIEdgeInsets.zero {
+        didSet { if insets != oldValue { layoutBoard() } }
+    }
+
+    private let cs = Board.cellSize
+    private let backdrop: Backdrop
+    private let board = SKNode()
+    let world = SKNode()
+    private let territoryLayer = SKNode()
+    private let wallLayer = SKNode()
+    private let groundLayer = SKNode()
+    let fxLayer = SKNode()
+    private let airLayer = SKNode()
+    private let overlayLayer = SKNode()
+
+    private var wallNodes: [Cell: SKSpriteNode] = [:]
+    private var seenWallsVersion = -1
+    private var cannonNodes: [Int: CannonNode] = [:]
+    private var enemyNodes: [Int: EnemyNode] = [:]
+    private var projectileNodes: [Int: ProjectileNode] = [:]
+    private var ghostNodes: [SKSpriteNode] = []
+    private var previewDots: [SKSpriteNode] = []
+    private let impactRing = SKSpriteNode(texture: Art.ring, size: CGSize(width: 44, height: 44))
+    private let reticle = SKSpriteNode(texture: Art.ring, size: CGSize(width: 16, height: 16))
+    private let selectionRing = SKSpriteNode(texture: Art.ring, size: CGSize(width: 56, height: 56))
+    private let enemyRing = SKSpriteNode(texture: Art.ring, size: CGSize(width: 62, height: 62))
+    private let crystalNode = SKSpriteNode(texture: Art.crystal)
+    private let crystalGlow = SKSpriteNode(texture: Art.glow, size: CGSize(width: 130, height: 130))
+    private let shieldNode = SKSpriteNode(texture: Art.glow, size: CGSize(width: 150, height: 150))
+    private let shieldRing = SKSpriteNode(texture: Art.ring, size: CGSize(width: 120, height: 120))
+
+    private var lastTime: TimeInterval = 0
+    private var frameCount = 0
+    private var ghostAnchor: Cell?
+    private var touchPickedCannon = false
+
+    var reduceEffects: Bool { session.store.data.settings.reduceEffects }
+
+    init(session: GameSession) {
+        self.session = session
+        backdrop = Backdrop(theme: session.level.theme)
+        super.init(size: CGSize(width: 844, height: 390))
+        scaleMode = .resizeFill
+        backgroundColor = UIColor(hex: session.level.theme.top)
+
+        addChild(backdrop)
+        addChild(board)
+        board.addChild(world)
+        let layers: [(SKNode, CGFloat)] = [(territoryLayer, 6), (wallLayer, 10), (groundLayer, 12),
+                                           (fxLayer, 20), (airLayer, 30), (overlayLayer, 40)]
+        for (layer, z) in layers {
+            layer.zPosition = z
+            world.addChild(layer)
+        }
+        buildIsland()
+        buildFixtures()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) n'est pas utilisé")
+    }
+
+    func point(_ p: CGPoint) -> CGPoint {
+        CGPoint(x: p.x * cs, y: p.y * cs)
+    }
+
+    // MARK: Mise en page
+
+    override func didMove(to view: SKView) {
+        view.isMultipleTouchEnabled = false
+        backdrop.rebuild(size: size)
+        layoutBoard()
+    }
+
+    override func didChangeSize(_ oldSize: CGSize) {
+        backdrop.rebuild(size: size)
+        layoutBoard()
+    }
+
+    private func layoutBoard() {
+        let width = size.width - insets.left - insets.right
+        let height = size.height - insets.top - insets.bottom
+        guard width > 0, height > 0 else { return }
+        let boardWidth = CGFloat(Board.cols) * cs
+        let boardHeight = CGFloat(Board.rows) * cs
+        let scale = min(width / boardWidth, height / boardHeight)
+        board.setScale(scale)
+        board.position = CGPoint(
+            x: insets.left + (width - boardWidth * scale) / 2,
+            y: insets.bottom + (height - boardHeight * scale) / 2
+        )
+    }
+
+    // MARK: Décor fixe
+
+    private func shape(_ path: CGPath, _ color: UIColor, z: CGFloat) -> SKShapeNode {
+        let node = SKShapeNode(path: path)
+        node.fillColor = color
+        node.strokeColor = .clear
+        node.lineWidth = 0
+        node.zPosition = z
+        return node
+    }
+
+    private func buildIsland() {
+        let theme = session.level.theme
+        let land = session.land
+        var rng = SeededRNG(seed: session.level.seed &+ 99)
+        let cliffColor = UIColor(hex: theme.cliff)
+
+        let ground = SKSpriteNode(texture: Art.island(land: land, theme: theme, seed: session.level.seed))
+        ground.anchorPoint = .zero
+        ground.size = Art.islandCanvas
+        ground.position = CGPoint(x: -Art.islandMargin, y: -Art.islandDepth)
+        ground.zPosition = 3
+        world.addChild(ground)
+
+        for cell in land {
+            let tile = SKSpriteNode(texture: Art.tile, size: CGSize(width: cs, height: cs))
+            tile.position = point(cell.center)
+            tile.alpha = (cell.c + cell.r) % 2 == 0 ? 0.13 : 0.05
+            tile.zPosition = 4
+            world.addChild(tile)
+        }
+
+        for slot in session.level.usedSlots.sorted() {
+            let center = point(Board.enemySlots[slot].center)
+            let size = CGSize(width: cs * 1.9, height: cs * 1.35)
+            let topRect = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+            let under = CGMutablePath()
+            under.addEllipse(in: topRect.offsetBy(dx: 0, dy: -12))
+            under.move(to: CGPoint(x: topRect.minX + 8, y: topRect.midY - 12))
+            under.addLine(to: CGPoint(x: topRect.maxX - 8, y: topRect.midY - 12))
+            under.addLine(to: CGPoint(x: topRect.midX + CGFloat(rng.range(-8...8)), y: topRect.minY - CGFloat(rng.range(26...44))))
+            under.closeSubpath()
+            world.addChild(shape(under, cliffColor.blended(with: .black, 0.2), z: 1))
+            world.addChild(shape(CGPath(ellipseIn: topRect, transform: nil), cliffColor.blended(with: .white, 0.28), z: 3))
+        }
+    }
+
+    private func buildFixtures() {
+        let crystalPoint = point(session.level.crystal.center)
+
+        crystalGlow.position = crystalPoint
+        crystalGlow.color = UIColor(hex: 0x2ED3C6)
+        crystalGlow.colorBlendFactor = 1
+        crystalGlow.blendMode = .add
+        crystalGlow.alpha = 0.55
+        crystalGlow.zPosition = 1
+        let pulse = SKAction.sequence([.scale(to: 1.15, duration: 1.3), .scale(to: 0.95, duration: 1.3)])
+        pulse.timingMode = .easeInEaseOut
+        crystalGlow.run(.repeatForever(pulse))
+        groundLayer.addChild(crystalGlow)
+
+        crystalNode.size = CGSize(width: 36, height: 48)
+        crystalNode.position = crystalPoint + CGPoint(x: 0, y: 6)
+        crystalNode.zPosition = 5
+        crystalNode.color = .white
+        let float = SKAction.sequence([.moveBy(x: 0, y: 4, duration: 1.4), .moveBy(x: 0, y: -4, duration: 1.4)])
+        float.timingMode = .easeInEaseOut
+        crystalNode.run(.repeatForever(float))
+        groundLayer.addChild(crystalNode)
+
+        shieldNode.position = crystalPoint
+        shieldNode.color = UIColor(hex: 0x7FE9FF)
+        shieldNode.colorBlendFactor = 1
+        shieldNode.blendMode = .add
+        shieldNode.alpha = 0
+        shieldNode.zPosition = 6
+        groundLayer.addChild(shieldNode)
+        shieldRing.position = crystalPoint
+        shieldRing.color = UIColor(hex: 0x7FE9FF)
+        shieldRing.colorBlendFactor = 1
+        shieldRing.alpha = 0
+        shieldRing.zPosition = 7
+        shieldRing.run(.repeatForever(.rotate(byAngle: .pi, duration: 6)))
+        groundLayer.addChild(shieldRing)
+
+        for cannon in session.cannons {
+            let node = CannonNode()
+            node.position = point(cannon.cell.center)
+            node.zPosition = 4
+            groundLayer.addChild(node)
+            cannonNodes[cannon.id] = node
+        }
+
+        selectionRing.color = UIColor(hex: 0x2ED3C6)
+        selectionRing.colorBlendFactor = 1
+        selectionRing.zPosition = 3
+        selectionRing.isHidden = true
+        let breathe = SKAction.sequence([.scale(to: 1.12, duration: 0.5), .scale(to: 0.95, duration: 0.5)])
+        selectionRing.run(.repeatForever(breathe))
+        groundLayer.addChild(selectionRing)
+
+        impactRing.color = UIColor(hex: 0xFFD772)
+        impactRing.colorBlendFactor = 1
+        impactRing.isHidden = true
+        impactRing.run(.repeatForever(.sequence([.scale(to: 1.15, duration: 0.4), .scale(to: 0.9, duration: 0.4)])))
+        overlayLayer.addChild(impactRing)
+
+        reticle.color = .white
+        reticle.colorBlendFactor = 1
+        reticle.alpha = 0.7
+        reticle.isHidden = true
+        overlayLayer.addChild(reticle)
+
+        enemyRing.color = UIColor(hex: 0xFFD772)
+        enemyRing.colorBlendFactor = 1
+        enemyRing.isHidden = true
+        enemyRing.run(.repeatForever(.rotate(byAngle: -.pi, duration: 3)))
+        overlayLayer.addChild(enemyRing)
+
+        for i in 0..<16 {
+            let dot = SKSpriteNode(texture: Art.glow, size: CGSize(width: 12, height: 12))
+            dot.color = i % 2 == 0 ? UIColor(hex: 0xFFD772) : .white
+            dot.colorBlendFactor = 1
+            dot.isHidden = true
+            overlayLayer.addChild(dot)
+            previewDots.append(dot)
+        }
+        for _ in 0..<5 {
+            let ghost = SKSpriteNode(texture: Art.tile, size: CGSize(width: cs, height: cs))
+            ghost.colorBlendFactor = 1
+            ghost.alpha = 0.7
+            ghost.isHidden = true
+            overlayLayer.addChild(ghost)
+            ghostNodes.append(ghost)
+        }
+    }
+
+    // MARK: Boucle
+
+    override func update(_ currentTime: TimeInterval) {
+        let dt = lastTime == 0 ? 0 : min(currentTime - lastTime, 0.05)
+        lastTime = currentTime
+        frameCount += 1
+
+        session.update(dt)
+        syncWalls()
+        syncCannons()
+        syncEnemies()
+        syncProjectiles()
+        syncOverlay()
+        syncCrystal()
+
+        let events = session.events
+        session.events.removeAll()
+        for event in events {
+            play(event)
+        }
+    }
+
+    private func syncWalls() {
+        guard seenWallsVersion != session.wallsVersion else { return }
+        seenWallsVersion = session.wallsVersion
+        let maxHP = session.upgrades.wallMaxHP
+        let tier = min(session.upgrades[.reinforcedWall], 2)
+
+        for cell in Array(wallNodes.keys) where session.walls[cell] == nil {
+            wallNodes[cell]?.removeFromParent()
+            wallNodes[cell] = nil
+        }
+        for (cell, hp) in session.walls {
+            let ratio = Double(hp) / Double(maxHP)
+            let damage = ratio >= 0.99 ? 0 : (ratio > 0.5 ? 1 : 2)
+            let texture = Art.wall(damage: damage, tier: tier)
+            if let node = wallNodes[cell] {
+                node.texture = texture
+            } else {
+                let node = SKSpriteNode(texture: texture, size: CGSize(width: cs, height: cs))
+                node.position = point(cell.center)
+                node.color = UIColor(hex: 0xFF6B5E)
+                wallLayer.addChild(node)
+                wallNodes[cell] = node
+            }
+        }
+
+        territoryLayer.removeAllChildren()
+        for cell in session.territory {
+            let tile = SKSpriteNode(texture: Art.tile, size: CGSize(width: cs, height: cs))
+            tile.position = point(cell.center)
+            tile.color = UIColor(hex: 0xFFE08A)
+            tile.colorBlendFactor = 1
+            tile.alpha = 0.3
+            territoryLayer.addChild(tile)
+        }
+    }
+
+    private func syncCannons() {
+        let shot = session.phase == .siege ? session.currentBallistics() : nil
+        for cannon in session.cannons {
+            guard let node = cannonNodes[cannon.id] else { continue }
+            var aim: CGFloat?
+            if let shot, cannon.id == session.selectedCannon, cannon.isAlive {
+                let from = cannon.cell.center
+                aim = atan2(shot.impact.y - from.y, shot.impact.x - from.x)
+            }
+            node.sync(cannon, aimAngle: aim)
+        }
+        if session.phase == .siege, let id = session.selectedCannon, let node = cannonNodes[id] {
+            selectionRing.isHidden = false
+            selectionRing.position = node.position
+        } else {
+            selectionRing.isHidden = true
+        }
+    }
+
+    private func syncEnemies() {
+        var alive = Set<Int>()
+        for enemy in session.enemies {
+            alive.insert(enemy.id)
+            let node: EnemyNode
+            if let existing = enemyNodes[enemy.id] {
+                node = existing
+            } else {
+                node = EnemyNode(enemy: enemy)
+                (enemy.kind == .airship ? airLayer : groundLayer).addChild(node)
+                enemyNodes[enemy.id] = node
+            }
+            node.sync(enemy, cellSize: cs)
+        }
+        for id in Array(enemyNodes.keys) where !alive.contains(id) {
+            let node = enemyNodes.removeValue(forKey: id)
+            node?.run(.sequence([.group([.fadeOut(withDuration: 0.25), .scale(to: 0.7, duration: 0.25)]), .removeFromParent()]))
+        }
+    }
+
+    private func syncProjectiles() {
+        var alive = Set<Int>()
+        for projectile in session.projectiles {
+            alive.insert(projectile.id)
+            let node: ProjectileNode
+            if let existing = projectileNodes[projectile.id] {
+                node = existing
+            } else {
+                node = ProjectileNode(kind: projectile.kind)
+                airLayer.addChild(node)
+                projectileNodes[projectile.id] = node
+            }
+            node.sync(projectile, cellSize: cs)
+            if !reduceEffects && frameCount % 2 == 0 {
+                let trail = SKSpriteNode(texture: Art.glow, size: CGSize(width: 12, height: 12))
+                trail.color = ProjectileNode.color(projectile.kind)
+                trail.colorBlendFactor = 1
+                trail.blendMode = .add
+                trail.alpha = 0.6
+                trail.position = node.position + node.body.position
+                fxLayer.addChild(trail)
+                trail.run(.sequence([.group([.fadeOut(withDuration: 0.3), .scale(to: 0.2, duration: 0.3)]), .removeFromParent()]))
+            }
+        }
+        for id in Array(projectileNodes.keys) where !alive.contains(id) {
+            projectileNodes.removeValue(forKey: id)?.removeFromParent()
+        }
+    }
+
+    private func syncOverlay() {
+        // Fantôme de la pièce pendant la construction.
+        var ghostCells: [Cell] = []
+        var ghostColor = UIColor(hex: 0x2ED3C6)
+        if session.isBuilding, let anchor = ghostAnchor {
+            if session.tool == .hammer {
+                ghostCells = [anchor]
+                let repairable = (session.walls[anchor] ?? Int.max) < session.upgrades.wallMaxHP
+                ghostColor = UIColor(hex: repairable ? 0xFFD772 : 0xFF6B5E)
+            } else {
+                let spot = session.footprint(at: anchor)
+                ghostCells = spot.cells
+                ghostColor = UIColor(hex: spot.valid ? 0x2ED3C6 : 0xFF6B5E)
+            }
+        }
+        for (i, ghost) in ghostNodes.enumerated() {
+            if i < ghostCells.count {
+                ghost.isHidden = false
+                ghost.position = point(ghostCells[i].center)
+                ghost.color = ghostColor
+            } else {
+                ghost.isHidden = true
+            }
+        }
+
+        // Trajectoire prévisionnelle du tir du joueur.
+        guard session.phase == .siege, let shot = session.currentBallistics(),
+              let id = session.selectedCannon, let cannon = session.cannons.first(where: { $0.id == id }) else {
+            previewDots.forEach { $0.isHidden = true }
+            impactRing.isHidden = true
+            reticle.isHidden = true
+            enemyRing.isHidden = true
+            return
+        }
+        let from = cannon.cell.center
+        for (i, dot) in previewDots.enumerated() {
+            let t = CGFloat(i + 1) / CGFloat(previewDots.count + 1)
+            let ground = from + (shot.impact - from) * t
+            let height = CGFloat(shot.arc) * 4 * t * (1 - t)
+            dot.isHidden = false
+            dot.position = point(ground) + CGPoint(x: 0, y: height * cs * 0.55)
+            dot.alpha = cannon.cooldown <= 0 ? 0.95 : 0.4
+        }
+        impactRing.isHidden = false
+        impactRing.position = point(shot.impact)
+        reticle.isHidden = shot.aim.distance(to: shot.impact) < 0.25
+        reticle.position = point(shot.aim)
+
+        let reach = session.upgrades.blastRadius
+        if let hit = session.enemies.first(where: { Double($0.pos.distance(to: shot.impact)) <= reach + $0.kind.radius }) {
+            enemyRing.isHidden = false
+            enemyRing.position = point(hit.pos)
+        } else {
+            enemyRing.isHidden = true
+        }
+    }
+
+    private func syncCrystal() {
+        let health = CGFloat(session.crystalHP) / CGFloat(GameSession.crystalMaxHP)
+        crystalGlow.alpha = 0.2 + 0.4 * health
+        crystalGlow.color = UIColor(hex: health > 0.35 ? 0x2ED3C6 : 0xFF6B5E)
+        let shield: CGFloat = session.shieldActive ? 1 : 0
+        shieldNode.alpha += (shield * 0.45 - shieldNode.alpha) * 0.15
+        shieldRing.alpha += (shield * 0.9 - shieldRing.alpha) * 0.15
+    }
+
+    // MARK: Touchers
+
+    private enum TouchStage { case began, moved, ended, cancelled }
+
+    private func handle(_ touches: Set<UITouch>, _ stage: TouchStage) {
+        guard let touch = touches.first, !session.paused else {
+            ghostAnchor = nil
+            return
+        }
+        let location = touch.location(in: world)
+        let unit = CGPoint(x: location.x / cs, y: location.y / cs)
+        let cell = Cell.containing(unit)
+
+        if session.isBuilding {
+            guard Board.contains(cell) else {
+                ghostAnchor = nil
+                return
+            }
+            switch stage {
+            case .began, .moved:
+                ghostAnchor = cell
+            case .ended:
+                ghostAnchor = nil
+                if session.tool == .hammer {
+                    session.hammer(at: cell)
+                } else {
+                    session.place(at: cell)
+                }
+            case .cancelled:
+                ghostAnchor = nil
+            }
+        } else if session.phase == .siege {
+            switch stage {
+            case .began:
+                touchPickedCannon = session.siegeTouch(at: unit, began: true)
+            case .moved:
+                if !touchPickedCannon { session.siegeTouch(at: unit, began: false) }
+            default:
+                break
+            }
+        }
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { handle(touches, .began) }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { handle(touches, .moved) }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { handle(touches, .ended) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { handle(touches, .cancelled) }
+
+    // MARK: Événements → effets
+
+    private func play(_ event: GameEvent) {
+        switch event {
+        case .wallsPlaced(let cells):
+            for cell in cells {
+                guard let node = wallNodes[cell] else { continue }
+                node.setScale(0.4)
+                node.run(.sequence([.scale(to: 1.15, duration: 0.1), .scale(to: 1, duration: 0.08)]))
+                burst(at: point(cell.center), color: UIColor(hex: 0xDCE4F5), count: 4, reach: 26, smoke: false)
+            }
+        case .wallHit(let cell):
+            if let node = wallNodes[cell] {
+                node.run(.sequence([.colorize(withColorBlendFactor: 0.7, duration: 0.05), .colorize(withColorBlendFactor: 0, duration: 0.25)]))
+            }
+        case .wallDestroyed(let cell):
+            debris(at: point(cell.center))
+            shake(4)
+        case .wallRepaired(let cell):
+            burst(at: point(cell.center), color: UIColor(hex: 0xFFD772), count: 8, reach: 30, smoke: false)
+            wallNodes[cell]?.run(.sequence([.scale(to: 1.18, duration: 0.08), .scale(to: 1, duration: 0.1)]))
+        case .invalid(let cells):
+            for cell in cells where Board.contains(cell) {
+                let tile = SKSpriteNode(texture: Art.tile, size: CGSize(width: cs, height: cs))
+                tile.position = point(cell.center)
+                tile.color = UIColor(hex: 0xFF6B5E)
+                tile.colorBlendFactor = 1
+                tile.alpha = 0.8
+                fxLayer.addChild(tile)
+                tile.run(.sequence([.fadeOut(withDuration: 0.3), .removeFromParent()]))
+            }
+        case .cannonFired(let id):
+            guard let node = cannonNodes[id] else { return }
+            node.recoil()
+            let angle = node.barrel.zRotation
+            let muzzle = node.position + CGPoint(x: cos(angle) * 30, y: sin(angle) * 30)
+            flash(at: muzzle, color: UIColor(hex: 0xFFD772), size: 60)
+            burst(at: muzzle, color: UIColor(hex: 0xFFD772), count: 5, reach: 30, smoke: true)
+        case .cannonHit(let id):
+            if let node = cannonNodes[id] {
+                flash(at: node.position, color: UIColor(hex: 0xFF6B5E), size: 70)
+            }
+        case .explosion(let p, let style):
+            let at = point(p)
+            switch style {
+            case .playerHit:
+                flash(at: at, color: UIColor(hex: 0xFFD772), size: 110)
+                burst(at: at, color: UIColor(hex: 0xFFD772), count: 12, reach: 60, smoke: true)
+                ringPulse(at: at, color: UIColor(hex: 0xFFD772), size: 90)
+            case .playerMiss:
+                flash(at: at, color: UIColor(hex: 0xDCE4F5), size: 60)
+                burst(at: at, color: UIColor(hex: 0xDCE4F5), count: 6, reach: 36, smoke: true)
+            case .enemyHit:
+                flash(at: at, color: UIColor(hex: 0xFF6B5E), size: 100)
+                burst(at: at, color: UIColor(hex: 0xFF9A8F), count: 10, reach: 52, smoke: true)
+            case .dust:
+                burst(at: at, color: UIColor(hex: 0xC9B8A8), count: 4, reach: 24, smoke: true)
+            }
+        case .enemyDestroyed(let p, _):
+            let at = point(p)
+            flash(at: at, color: UIColor(hex: 0xFFB36B), size: 170)
+            burst(at: at, color: UIColor(hex: 0xFF6B5E), count: 16, reach: 90, smoke: true)
+            burst(at: at, color: UIColor(hex: 0xFFD772), count: 10, reach: 60, smoke: false)
+            ringPulse(at: at, color: UIColor(hex: 0xFFD772), size: 150)
+            shake(5)
+        case .enemiesRetreat:
+            break
+        case .crystalHit:
+            crystalNode.run(.sequence([.colorize(with: UIColor(hex: 0xFF6B5E), colorBlendFactor: 0.9, duration: 0.05),
+                                       .colorize(withColorBlendFactor: 0, duration: 0.4)]))
+            ringPulse(at: crystalGlow.position, color: UIColor(hex: 0xFF6B5E), size: 170)
+            shake(9)
+        case .shieldHit:
+            ringPulse(at: crystalGlow.position, color: UIColor(hex: 0x7FE9FF), size: 170)
+        case .text(let string, let p, let tone):
+            floatingText(string, at: point(p), tone: tone)
+        }
+    }
+
+    private func flash(at position: CGPoint, color: UIColor, size: CGFloat) {
+        let node = SKSpriteNode(texture: Art.glow, size: CGSize(width: size, height: size))
+        node.position = position
+        node.color = color
+        node.colorBlendFactor = 1
+        node.blendMode = .add
+        node.setScale(0.3)
+        fxLayer.addChild(node)
+        node.run(.sequence([.group([.scale(to: 1, duration: 0.12), .fadeOut(withDuration: 0.3)]), .removeFromParent()]))
+    }
+
+    private func ringPulse(at position: CGPoint, color: UIColor, size: CGFloat) {
+        guard !reduceEffects else { return }
+        let node = SKSpriteNode(texture: Art.ring, size: CGSize(width: size, height: size))
+        node.position = position
+        node.color = color
+        node.colorBlendFactor = 1
+        node.setScale(0.2)
+        fxLayer.addChild(node)
+        node.run(.sequence([.group([.scale(to: 1, duration: 0.35), .fadeOut(withDuration: 0.35)]), .removeFromParent()]))
+    }
+
+    private func burst(at position: CGPoint, color: UIColor, count: Int, reach: CGFloat, smoke: Bool) {
+        let sparks = reduceEffects ? max(2, count / 4) : count
+        for _ in 0..<sparks {
+            let spark = SKSpriteNode(texture: Art.glow, size: CGSize(width: 12, height: 12))
+            spark.position = position
+            spark.color = color
+            spark.colorBlendFactor = 1
+            spark.blendMode = .add
+            let angle = CGFloat.random(in: 0..<(2 * .pi))
+            let distance = CGFloat.random(in: reach * 0.4...reach)
+            let duration = Double.random(in: 0.3...0.6)
+            let move = SKAction.moveBy(x: cos(angle) * distance, y: sin(angle) * distance, duration: duration)
+            move.timingMode = .easeOut
+            fxLayer.addChild(spark)
+            spark.run(.sequence([.group([move, .fadeOut(withDuration: duration), .scale(to: 0.3, duration: duration)]), .removeFromParent()]))
+        }
+        guard smoke else { return }
+        for _ in 0..<(reduceEffects ? 1 : 3) {
+            let puff = SKSpriteNode(texture: Art.glow, size: CGSize(width: 40, height: 40))
+            puff.position = position + CGPoint(x: CGFloat.random(in: -8...8), y: CGFloat.random(in: -6...6))
+            puff.color = UIColor(hex: 0x3A4058)
+            puff.colorBlendFactor = 1
+            puff.alpha = 0.4
+            puff.setScale(0.5)
+            fxLayer.addChild(puff)
+            let duration = Double.random(in: 0.7...1.1)
+            puff.run(.sequence([.group([.moveBy(x: CGFloat.random(in: -10...10), y: 26, duration: duration),
+                                        .scale(to: 1.5, duration: duration), .fadeOut(withDuration: duration)]), .removeFromParent()]))
+        }
+    }
+
+    private func debris(at position: CGPoint) {
+        for _ in 0..<(reduceEffects ? 3 : 9) {
+            let side = CGFloat.random(in: 5...10)
+            let chunk = SKSpriteNode(color: UIColor(hex: 0xAEB7CC), size: CGSize(width: side, height: side))
+            chunk.position = position
+            let angle = CGFloat.random(in: 0..<(2 * .pi))
+            let distance = CGFloat.random(in: 20...52)
+            let duration = Double.random(in: 0.35...0.6)
+            fxLayer.addChild(chunk)
+            chunk.run(.sequence([.group([.moveBy(x: cos(angle) * distance, y: sin(angle) * distance, duration: duration),
+                                         .rotate(byAngle: CGFloat.random(in: -4...4), duration: duration),
+                                         .fadeOut(withDuration: duration)]), .removeFromParent()]))
+        }
+        burst(at: position, color: UIColor(hex: 0xDCE4F5), count: 6, reach: 40, smoke: true)
+    }
+
+    private func shake(_ amount: CGFloat) {
+        guard !reduceEffects else { return }
+        world.removeAction(forKey: "shake")
+        var steps: [SKAction] = []
+        for i in 0..<5 {
+            let fade = amount * CGFloat(5 - i) / 5
+            steps.append(.move(to: CGPoint(x: CGFloat.random(in: -fade...fade), y: CGFloat.random(in: -fade...fade)), duration: 0.035))
+        }
+        steps.append(.move(to: .zero, duration: 0.04))
+        world.run(.sequence(steps), withKey: "shake")
+    }
+
+    private func floatingText(_ string: String, at position: CGPoint, tone: TextTone) {
+        let color: UIColor
+        switch tone {
+        case .good: color = UIColor(hex: 0xFFE08A)
+        case .bad: color = UIColor(hex: 0xFF8A80)
+        case .neutral: color = .white
+        }
+        let descriptor = UIFont.systemFont(ofSize: 19, weight: .heavy).fontDescriptor.withDesign(.rounded)
+        let font = UIFont(descriptor: descriptor ?? UIFont.systemFont(ofSize: 19, weight: .heavy).fontDescriptor, size: 19)
+        let label = SKLabelNode(attributedText: NSAttributedString(string: string, attributes: [
+            .font: font, .foregroundColor: color,
+            .strokeColor: UIColor(hex: 0x0B1030), .strokeWidth: -4
+        ]))
+        label.position = position
+        label.zPosition = 50
+        label.setScale(0.6)
+        overlayLayer.addChild(label)
+        label.run(.sequence([
+            .group([.scale(to: 1, duration: 0.15), .moveBy(x: 0, y: 34, duration: 1.1),
+                    .sequence([.wait(forDuration: 0.7), .fadeOut(withDuration: 0.4)])]),
+            .removeFromParent()
+        ]))
+    }
+}
