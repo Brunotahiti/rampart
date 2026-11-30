@@ -41,6 +41,8 @@ final class GameScene: SKScene {
     private var frameCount = 0
     private var ghostAnchor: Cell?
     private var touchPickedCannon = false
+    private var touchStart = CGPoint.zero
+    private var dragging = false
 
     var reduceEffects: Bool { session.store.data.settings.reduceEffects }
 
@@ -303,7 +305,8 @@ final class GameScene: SKScene {
                 let from = cannon.cell.center
                 aim = atan2(shot.impact.y - from.y, shot.impact.x - from.x)
             }
-            node.sync(cannon, aimAngle: aim)
+            node.sync(cannon, aimAngle: aim, enclosed: session.territory.contains(cannon.cell),
+                      building: session.isBuilding)
         }
         if session.phase == .siege, let id = session.selectedCannon, let node = cannonNodes[id] {
             selectionRing.isHidden = false
@@ -438,7 +441,19 @@ final class GameScene: SKScene {
             return
         }
         let location = touch.location(in: world)
-        let unit = CGPoint(x: location.x / cs, y: location.y / cs)
+        var unit = CGPoint(x: location.x / cs, y: location.y / cs)
+        if stage == .began {
+            touchStart = unit
+            dragging = false
+        } else if unit.distance(to: touchStart) > 0.6 {
+            dragging = true
+        }
+        // Un simple toucher pose la pièce sous le doigt. Dès que le doigt glisse, la pièce
+        // remonte au-dessus de lui pour rester visible ; le décalage se réduit près du bord
+        // inférieur afin que la première rangée reste atteignable.
+        if session.isBuilding, dragging, session.tool == .piece {
+            unit.y += min(1.6, max(0, unit.y - 0.2))
+        }
         let cell = Cell.containing(unit)
 
         if session.isBuilding {

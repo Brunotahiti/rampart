@@ -7,13 +7,22 @@ struct SettingsControls: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            slider("Musique", icon: "music.note", value: $store.data.settings.musicVolume)
-            slider("Effets sonores", icon: "speaker.wave.2.fill", value: $store.data.settings.sfxVolume)
+            slider(L("Musique"), icon: "music.note", value: $store.data.settings.musicVolume)
+            slider(L("Effets sonores"), icon: "speaker.wave.2.fill", value: $store.data.settings.sfxVolume)
             Toggle(isOn: $store.data.settings.vibrations) {
                 Label("Vibrations", systemImage: "iphone.radiowaves.left.and.right")
             }
             Toggle(isOn: $store.data.settings.reduceEffects) {
                 Label("Réduire les effets visuels", systemImage: "sparkles")
+            }
+            Toggle(isOn: Binding(
+                get: { store.data.settings.gameCenter ?? false },
+                set: { enabled in
+                    store.data.settings.gameCenter = enabled
+                    if enabled { GameCenter.shared.authenticateIfEnabled() }
+                }
+            )) {
+                Label("Classements Game Center", systemImage: "trophy.fill")
             }
         }
         .font(.rounded(16, .semibold))
@@ -45,12 +54,20 @@ struct SettingsView: View {
         ZStack {
             SkyBackground()
             VStack(spacing: 10) {
-                ScreenHeader(title: "Réglages") { router.go(.menu) }
+                ScreenHeader(title: L("Réglages")) { router.go(.menu) }
                 ScrollView {
                     VStack(spacing: 14) {
                         SettingsControls()
                             .padding(18)
                             .panel()
+                        if store.data.settings.gameCenter ?? false {
+                            Button {
+                                GameCenter.shared.showLeaderboards()
+                            } label: {
+                                Label("Voir les classements", systemImage: "list.number")
+                            }
+                            .buttonStyle(BastionButtonStyle(kind: .secondary))
+                        }
                         HStack(spacing: 12) {
                             Button {
                                 store.data.tutorialDone = false
@@ -76,7 +93,7 @@ struct SettingsView: View {
         }
         .confirmationDialog("Effacer toute la progression ?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Effacer", role: .destructive) { store.resetProgress() }
-            Button("Annuler", role: .cancel) {}
+            Button("Ne rien effacer", role: .cancel) {}
         } message: {
             Text("Niveaux, étoiles, scores et améliorations seront remis à zéro. Les réglages sont conservés.")
         }
@@ -89,6 +106,8 @@ struct HelpContent: View {
          "Touche une case pour poser la pièce active. « Pivoter » la tourne, « Annuler » reprend le dernier coup. Le cristal doit être entouré d’une enceinte fermée."),
         ("scope", Palette.turquoise, "Siège",
          "Touche un canon, puis une cible : la courbe en pointillés montre où tombera l’obus, vent compris. Touche « FEU » pour tirer."),
+        ("lock.open.fill", Palette.turquoise, "Canons avancés",
+         "Un canon situé hors du rempart ne tire que s’il est entouré de murs au début du siège. Bâtis une annexe autour de lui pour gagner de la puissance de feu."),
         ("wind", Palette.gold, "Vent",
          "La flèche indique le sens et la force du vent. Il dévie tes tirs : vise en amont pour compenser."),
         ("hammer.fill", Palette.gold, "Réparation",
@@ -108,8 +127,8 @@ struct HelpContent: View {
                         .foregroundStyle(rule.1)
                         .frame(width: 30)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(rule.2).font(.rounded(17)).foregroundStyle(.white)
-                        Text(rule.3)
+                        Text(L(rule.2)).font(.rounded(17)).foregroundStyle(.white)
+                        Text(L(rule.3))
                             .font(.rounded(15, .medium))
                             .foregroundStyle(.white.opacity(0.85))
                             .fixedSize(horizontal: false, vertical: true)
@@ -127,7 +146,7 @@ struct HelpView: View {
         ZStack {
             SkyBackground()
             VStack(spacing: 10) {
-                ScreenHeader(title: "Aide") { router.go(.menu) }
+                ScreenHeader(title: L("Aide")) { router.go(.menu) }
                 ScrollView {
                     HelpContent()
                         .padding(18)

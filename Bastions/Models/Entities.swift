@@ -6,10 +6,10 @@ enum EnemyKind: String, Codable, CaseIterable {
 
     var name: String {
         switch self {
-        case .catapult: return "Catapulte"
-        case .ballista: return "Baliste"
-        case .ram: return "Bélier"
-        case .airship: return "Dirigeable"
+        case .catapult: return L("Catapulte")
+        case .ballista: return L("Baliste")
+        case .ram: return L("Bélier")
+        case .airship: return L("Dirigeable")
         }
     }
 
@@ -35,7 +35,7 @@ enum EnemyKind: String, Codable, CaseIterable {
     var isStationary: Bool { self == .catapult || self == .ballista }
 }
 
-struct SpawnSpec {
+struct SpawnSpec: Codable {
     var kind: EnemyKind
     /// Îlot pour les engins fixes, couloir d'approche pour les béliers et dirigeables.
     var slot: Int
@@ -64,7 +64,7 @@ struct WaveDefinition {
     var spawns: [SpawnSpec]
 }
 
-struct Enemy {
+struct Enemy: Codable {
     var id: Int
     var kind: EnemyKind
     var armored: Bool
@@ -83,7 +83,7 @@ struct Enemy {
     var towardAlt = false
 }
 
-struct Cannon {
+struct Cannon: Codable {
     static let maxHP = 3
     static let reload = 2.4
 
@@ -92,11 +92,15 @@ struct Cannon {
     var hp = Cannon.maxHP
     var cooldown = 0.0
     var angle: CGFloat = 0
+    /// Canon avancé, hors du rempart de départ : il ne tire que s'il a été enclos de murs.
+    var outpost = false
+    var armed = true
 
     var isAlive: Bool { hp > 0 }
+    var isUsable: Bool { hp > 0 && armed }
 }
 
-enum ProjectileKind {
+enum ProjectileKind: String, Codable {
     case shell, fragment, boulder, bolt, bomb
 
     var isPlayer: Bool { self == .shell || self == .fragment }
@@ -111,7 +115,7 @@ enum ProjectileKind {
     }
 }
 
-struct Projectile {
+struct Projectile: Codable {
     var id: Int
     var kind: ProjectileKind
     var from: CGPoint
@@ -129,6 +133,7 @@ struct CannonStatus: Equatable, Identifiable {
     var id: Int
     var alive: Bool
     var ready: Bool
+    var armed: Bool
 }
 
 enum ExplosionStyle {

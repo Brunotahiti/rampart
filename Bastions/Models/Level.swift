@@ -63,6 +63,8 @@ struct LevelDefinition {
     var gaps = 2
     var gapCells: [Cell] = []
     var cannons: [Cell] = [Cell(8, 6), Cell(8, 4)]
+    /// Canons avancés, à enclore soi-même pour gagner de la puissance de feu.
+    var outposts: [Cell] = []
     var buildTime = 30.0
     var repairTime = 22.0
     var pieceTier = 1
@@ -80,6 +82,15 @@ struct LevelDefinition {
             return waves[index]
         }
         return WaveGenerator.make(index: index, seed: seed)
+    }
+
+    /// Un canon avancé n'est retenu que s'il peut réellement être entouré de murs.
+    func validOutposts(land: Set<Cell>) -> [Cell] {
+        let ring = Set(ringCells())
+        return outposts.filter { cell in
+            land.contains(cell) && !ring.contains(cell) && !cannons.contains(cell)
+                && cell != crystal && cell.neighbors4.allSatisfy { land.contains($0) }
+        }
     }
 
     /// Îlots ennemis à dessiner pour ce niveau.

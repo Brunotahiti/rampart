@@ -22,7 +22,7 @@ struct UpgradesView: View {
         ZStack {
             SkyBackground()
             VStack(spacing: 10) {
-                ScreenHeader(title: "Améliorations", trailing: "\(store.data.shards) éclats") { router.go(.menu) }
+                ScreenHeader(title: L("Améliorations"), trailing: L("%lld éclats", store.data.shards)) { router.go(.menu) }
                 ScrollView {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: narrow ? 2 : 3), spacing: 12) {
                         ForEach(UpgradeKind.allCases) { kind in

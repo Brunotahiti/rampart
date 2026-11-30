@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 struct GameSettings: Codable, Equatable {
@@ -5,6 +6,9 @@ struct GameSettings: Codable, Equatable {
     var sfxVolume = 0.8
     var vibrations = true
     var reduceEffects = false
+    /// Optionnel pour rester lisible par les sauvegardes antérieures. Désactivé par défaut :
+    /// le jeu ne demande aucun compte tant que le joueur ne l'a pas choisi.
+    var gameCenter: Bool?
 }
 
 enum GameMode: Codable, Hashable {
@@ -25,14 +29,37 @@ enum GameMode: Codable, Hashable {
 
     var title: String {
         switch self {
-        case .campaign(let index): return "Niveau \(index + 1) — \(level.name)"
-        case .survival: return "Survie"
-        case .daily: return "Défi du jour"
+        case .campaign(let index): return L("Niveau %lld — %@", index + 1, level.name)
+        case .survival: return L("Survie")
+        case .daily: return L("Défi du jour")
         }
     }
 }
 
-/// Instantané pris au début de chaque phase : la partie reprend au début de la phase en cours.
+/// État complet d'une partie en cours : permet de reprendre à la seconde près.
+struct LiveState: Codable {
+    var timeRemaining: Double
+    var clock: Double
+    var siegeClock: Double
+    var shieldTime: Double
+    var cannons: [Cannon]
+    var enemies: [Enemy]
+    var projectiles: [Projectile]
+    var pendingSpawns: [SpawnSpec]
+    var windBase: CGVector
+    var rng: SeededRNG
+    var nextID: Int
+    var currentPiece: Piece
+    var nextPiece: Piece
+    var piecesLeft: Int
+    var repairCharges: Int
+    var target: CGPoint?
+    var selectedCannon: Int?
+    var opening: [PieceShape]
+    var upgradeChoices: [UpgradeKind]
+}
+
+/// Instantané d'une partie. `live` absent (anciennes sauvegardes) : reprise au début de la phase.
 struct SavedGame: Codable {
     var mode: GameMode
     var phase: GamePhase
@@ -44,6 +71,7 @@ struct SavedGame: Codable {
     var enemiesDestroyed: Int
     var enemiesSpawned: Int
     var wavesCleared: Int
+    var live: LiveState?
 }
 
 struct SaveData: Codable {

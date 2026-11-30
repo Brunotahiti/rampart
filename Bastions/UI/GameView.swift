@@ -84,6 +84,14 @@ struct GameView: View {
     }
 }
 
+/// Agrandissement de l'interface sur les grands écrans (iPad, iPhone Duo déplié) : elle est mise
+/// en page dans un cadre de 600 pt de haut, puis agrandie d'un seul bloc. Les iPhone restent à 1.
+enum UIScale {
+    static func factor(for size: CGSize) -> CGFloat {
+        size.height > 600 ? size.height / 600 : 1
+    }
+}
+
 private struct GameScreen: View {
     let scene: GameScene
     @ObservedObject var session: GameSession
@@ -93,81 +101,27 @@ private struct GameScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            let large = geo.size.height > 600
-            let narrow = geo.size.width < 760
-            // Trois gabarits : large (iPad, Duo déplié), étroit (Duo replié), standard (iPhone).
-            let panelWidth: CGFloat = large ? 200 : (narrow ? 134 : 152)
+            let scale = UIScale.factor(for: geo.size)
+            let virtual = CGSize(width: geo.size.width / scale, height: geo.size.height / scale)
+            let narrow = virtual.width < 760
+            let panelWidth: CGFloat = narrow ? 134 : 152
             ZStack {
+                // La scène garde sa pleine résolution : seule l'interface est agrandie.
                 SpriteView(scene: scene, preferredFramesPerSecond: 60)
                     .ignoresSafeArea()
-
-                VStack(spacing: 8) {
-                    TopBar(session: session, narrow: narrow)
-                    HStack(alignment: .top, spacing: 0) {
-                        Spacer(minLength: 0)
-                        SidePanel(session: session, large: large)
-                            .frame(width: panelWidth)
-                    }
-                }
-                .padding(.horizontal, 8)
-                .padding(.top, 6)
-                .padding(.bottom, 4)
-
-                if let step = session.tutorial {
-                    VStack {
-                        Spacer()
-                        HStack {
-                            Label(step.text, systemImage: "hand.tap.fill")
-                                .font(.rounded(15, .semibold))
-                                .foregroundStyle(.white)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 10)
-                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.deep.opacity(0.95)))
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.gold, lineWidth: 2))
-                                .frame(maxWidth: 440, alignment: .leading)
-                            Spacer(minLength: panelWidth + 16)
-                        }
-                    }
-                    .padding(10)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-                    .id(step)
-                }
-
-                if bannerShown, let banner = session.banner, session.result == nil {
-                    VStack(spacing: 2) {
-                        Text(banner.title).font(.rounded(30, .heavy)).foregroundStyle(Palette.gold)
-                        Text(banner.subtitle).font(.rounded(16, .semibold)).foregroundStyle(.white)
-                    }
-                    .padding(.horizontal, 30)
-                    .padding(.vertical, 14)
-                    .panel(radius: 22)
-                    .offset(x: -panelWidth / 2, y: -geo.size.height * 0.22)
-                    .allowsHitTesting(false)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
-                }
-
-                if session.phase == .upgradeChoice {
-                    UpgradeChoiceOverlay(session: session)
-                        .transition(.opacity)
-                }
-                if session.paused && session.result == nil {
-                    PauseOverlay(session: session)
-                        .transition(.opacity)
-                }
-                if let result = session.result {
-                    ResultOverlay(session: session, result: result)
-                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
-                }
+                hud(virtual: virtual, narrow: narrow, panelWidth: panelWidth)
+                    .environment(\.isNarrow, narrow)
+                    .frame(width: virtual.width, height: virtual.height)
+                    .scaleEffect(scale)
             }
+            .frame(width: geo.size.width, height: geo.size.height)
             .animation(.easeInOut(duration: 0.25), value: session.paused)
             .animation(.easeInOut(duration: 0.25), value: session.phase)
             .animation(.easeInOut(duration: 0.25), value: session.tutorial)
             .animation(.spring(response: 0.4, dampingFraction: 0.75), value: bannerShown)
-            .onAppear { applyInsets(geo, panelWidth) }
-            .onChange(of: geo.size) { _, _ in applyInsets(geo, panelWidth) }
-            .onChange(of: geo.safeAreaInsets) { _, _ in applyInsets(geo, panelWidth) }
+            .onAppear { applyInsets(geo, panelWidth, narrow, scale) }
+            .onChange(of: geo.size) { _, _ in applyInsets(geo, panelWidth, narrow, scale) }
+            .onChange(of: geo.safeAreaInsets) { _, _ in applyInsets(geo, panelWidth, narrow, scale) }
         }
         .task(id: session.banner?.id) {
             guard session.banner != nil else { return }
@@ -180,14 +134,79 @@ private struct GameScreen: View {
         }
     }
 
+    @ViewBuilder
+    private func hud(virtual: CGSize, narrow: Bool, panelWidth: CGFloat) -> some View {
+        ZStack {
+            VStack(spacing: 8) {
+                TopBar(session: session, narrow: narrow)
+                HStack(alignment: .top, spacing: 0) {
+                    Spacer(minLength: 0)
+                    SidePanel(session: session)
+                        .frame(width: panelWidth)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.top, 6)
+            .padding(.bottom, 4)
+
+            if let step = session.tutorial {
+                VStack {
+                    Spacer()
+                    HStack {
+                        Label(step.text, systemImage: "hand.tap.fill")
+                            .font(.rounded(15, .semibold))
+                            .foregroundStyle(.white)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.deep.opacity(0.95)))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.gold, lineWidth: 2))
+                            .frame(maxWidth: 440, alignment: .leading)
+                        Spacer(minLength: panelWidth + 16)
+                    }
+                }
+                .padding(10)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+                .id(step)
+            }
+
+            if bannerShown, let banner = session.banner, session.result == nil {
+                VStack(spacing: 2) {
+                    Text(banner.title).font(.rounded(30, .heavy)).foregroundStyle(Palette.gold)
+                    Text(banner.subtitle).font(.rounded(16, .semibold)).foregroundStyle(.white)
+                }
+                .padding(.horizontal, 30)
+                .padding(.vertical, 14)
+                .panel(radius: 22)
+                .offset(x: -panelWidth / 2, y: -virtual.height * 0.22)
+                .allowsHitTesting(false)
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
+            }
+
+            if session.phase == .upgradeChoice {
+                UpgradeChoiceOverlay(session: session)
+                    .transition(.opacity)
+            }
+            if session.paused && session.result == nil {
+                PauseOverlay(session: session)
+                    .transition(.opacity)
+            }
+            if let result = session.result {
+                ResultOverlay(session: session, result: result)
+                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+            }
+        }
+    }
+
     /// Indique à la scène la zone laissée libre par la barre du haut et le panneau de droite.
-    private func applyInsets(_ geo: GeometryProxy, _ panelWidth: CGFloat) {
+    private func applyInsets(_ geo: GeometryProxy, _ panelWidth: CGFloat, _ narrow: Bool, _ scale: CGFloat) {
         let safe = geo.safeAreaInsets
         scene.insets = UIEdgeInsets(
-            top: safe.top + 58,
-            left: safe.leading + (geo.size.width < 760 ? 2 : 8),
+            top: safe.top + 58 * scale,
+            left: safe.leading + (narrow ? 2 : 8),
             bottom: safe.bottom + 6,
-            right: safe.trailing + panelWidth + (geo.size.width < 760 ? 12 : 16)
+            right: safe.trailing + (panelWidth + (narrow ? 12 : 16)) * scale
         )
     }
 }
@@ -200,19 +219,19 @@ private struct TopBar: View {
 
     private var phaseTitle: String {
         switch session.phase {
-        case .build: return "Construction"
-        case .siege: return "Siège"
-        case .repair: return "Réparation"
-        case .upgradeChoice: return "Amélioration"
-        case .finished: return "Terminé"
+        case .build: return L("Construction")
+        case .siege: return L("Siège")
+        case .repair: return L("Réparation")
+        case .upgradeChoice: return L("Amélioration")
+        case .finished: return L("Terminé")
         }
     }
 
     private var waveText: String {
         if let total = session.totalWaves {
-            return "Vague \(min(session.waveIndex + 1, total))/\(total)"
+            return L("Vague %lld/%lld", min(session.waveIndex + 1, total), total)
         }
-        return "Vague \(session.waveIndex + 1)"
+        return L("Vague %lld", session.waveIndex + 1)
     }
 
     var body: some View {
@@ -286,7 +305,7 @@ private struct WindBadge: View {
         HStack(spacing: 5) {
             Image(systemName: "wind").foregroundStyle(Palette.mist)
             if strength == 0 {
-                Text(narrow ? "0" : "Calme")
+                Text(narrow ? "0" : L("Calme"))
             } else {
                 // SwiftUI a l'axe y vers le bas, d'où l'angle inversé par rapport au plateau.
                 Image(systemName: "arrow.right")
@@ -306,7 +325,6 @@ private struct WindBadge: View {
 
 private struct SidePanel: View {
     @ObservedObject var session: GameSession
-    let large: Bool
 
     var body: some View {
         VStack(spacing: 8) {
@@ -338,11 +356,11 @@ private struct SidePanel: View {
     @ViewBuilder
     private var buildControls: some View {
         HStack(spacing: 8) {
-            slot("Active", piece: session.currentPiece, active: session.tool == .piece)
+            slot(L("Active"), piece: session.currentPiece, active: session.tool == .piece)
             Button {
                 session.swapPieces()
             } label: {
-                slot("Suivante", piece: session.nextPiece, active: false)
+                slot(L("Suivante"), piece: session.nextPiece, active: false)
             }
             .buttonStyle(.plain)
             .disabled(session.piecesLeft == 0)
@@ -373,15 +391,15 @@ private struct SidePanel: View {
                 AudioManager.shared.play(.tap)
                 session.tool = session.tool == .hammer ? .piece : .hammer
             } label: {
-                Label("Marteau ×\(session.repairCharges)", systemImage: "hammer.fill").font(.rounded(15))
+                Label(L("Marteau ×%lld", session.repairCharges), systemImage: "hammer.fill").font(.rounded(15))
             }
             .buttonStyle(BastionButtonStyle(kind: session.tool == .hammer ? .primary : .secondary, height: 44))
             .disabled(session.repairCharges == 0)
         }
         VStack(spacing: 2) {
-            Label("Pièces : \(session.piecesLeft)", systemImage: "shippingbox.fill")
+            Label(L("Pièces : %lld", session.piecesLeft), systemImage: "shippingbox.fill")
                 .foregroundStyle(session.piecesLeft > 0 ? Color.white : Palette.coral)
-            Label(session.enclosed ? "Enceinte fermée" : "Enceinte ouverte",
+            Label(session.enclosed ? L("Enceinte fermée") : L("Enceinte ouverte"),
                   systemImage: session.enclosed ? "checkmark.shield.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(session.enclosed ? Palette.turquoise : Palette.coral)
         }
@@ -395,12 +413,12 @@ private struct SidePanel: View {
         } label: {
             Label("Terminer", systemImage: "checkmark")
         }
-        .buttonStyle(BastionButtonStyle(kind: .primary, height: large ? 60 : 50))
+        .buttonStyle(BastionButtonStyle(kind: .primary, height: 50))
     }
 
     @ViewBuilder
     private var siegeControls: some View {
-        Label("Ennemis : \(session.enemiesRemaining)", systemImage: "flag.fill")
+        Label(L("Ennemis : %lld", session.enemiesRemaining), systemImage: "flag.fill")
             .font(.rounded(14))
             .foregroundStyle(Palette.coral)
         Text("Canons").font(.rounded(12, .semibold)).foregroundStyle(.white.opacity(0.75))
@@ -411,24 +429,25 @@ private struct SidePanel: View {
                     session.selectCannon(cannon.id)
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: cannon.alive ? "scope" : "xmark")
+                        Image(systemName: !cannon.armed ? "lock.fill" : (cannon.alive ? "scope" : "xmark"))
                         Text("\(cannon.id + 1)")
                     }
                     .font(.rounded(16))
-                    .foregroundStyle(cannon.alive ? (cannon.ready ? Palette.turquoise : Color.white.opacity(0.5)) : Palette.coral)
+                    .foregroundStyle(!cannon.armed ? Color.white.opacity(0.4)
+                        : (cannon.alive ? (cannon.ready ? Palette.turquoise : Color.white.opacity(0.5)) : Palette.coral))
                 }
                 .buttonStyle(BastionButtonStyle(kind: selected ? .secondary : .quiet, height: 44))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(selected ? Palette.turquoise : .clear, lineWidth: 2))
-                .disabled(!cannon.alive)
+                .disabled(!cannon.alive || !cannon.armed)
             }
         }
         VStack(spacing: 2) {
             if session.hasTarget {
-                Text("Puissance \(session.aimPower) %")
-                Text("Angle \(session.aimAngle)°")
+                Text(L("Puissance %lld %%", session.aimPower))
+                Text(L("Angle %lld°", session.aimAngle))
             } else {
-                Text(session.selectedCannon == nil ? "Touche un canon" : "Touche une cible")
+                Text(session.selectedCannon == nil ? L("Touche un canon") : L("Touche une cible"))
                     .foregroundStyle(Palette.gold)
             }
         }
@@ -441,7 +460,7 @@ private struct SidePanel: View {
         } label: {
             Label("FEU", systemImage: "flame.fill").font(.rounded(22, .heavy))
         }
-        .buttonStyle(BastionButtonStyle(kind: .danger, height: large ? 84 : 66))
+        .buttonStyle(BastionButtonStyle(kind: .danger, height: 66))
         .disabled(!session.canFire)
     }
 }

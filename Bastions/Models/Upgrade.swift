@@ -10,23 +10,23 @@ enum UpgradeKind: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .reinforcedWall: return "Mur renforcé"
-        case .powerCannon: return "Canon puissant"
-        case .fastRepair: return "Réparation accélérée"
-        case .shield: return "Bouclier du cristal"
-        case .scatterShot: return "Tir à dispersion"
-        case .extraPieces: return "Réserve de pièces"
+        case .reinforcedWall: return L("Mur renforcé")
+        case .powerCannon: return L("Canon puissant")
+        case .fastRepair: return L("Réparation accélérée")
+        case .shield: return L("Bouclier du cristal")
+        case .scatterShot: return L("Tir à dispersion")
+        case .extraPieces: return L("Réserve de pièces")
         }
     }
 
     var summary: String {
         switch self {
-        case .reinforcedWall: return "Chaque mur encaisse un coup de plus par niveau."
-        case .powerCannon: return "Tes obus font plus de dégâts et portent plus loin."
-        case .fastRepair: return "Deux coups de marteau et quatre secondes de plus à chaque réparation."
-        case .shield: return "Un bouclier protège le cristal pendant les 8 premières secondes de chaque siège, par niveau."
-        case .scatterShot: return "Chaque tir libère deux éclats supplémentaires autour de l’impact."
-        case .extraPieces: return "Deux pièces de mur en plus à chaque phase de construction."
+        case .reinforcedWall: return L("Chaque mur encaisse un coup de plus par niveau.")
+        case .powerCannon: return L("Tes obus font plus de dégâts et portent plus loin.")
+        case .fastRepair: return L("Deux coups de marteau et quatre secondes de plus à chaque réparation.")
+        case .shield: return L("Un bouclier protège le cristal pendant les 8 premières secondes de chaque siège, par niveau.")
+        case .scatterShot: return L("Chaque tir libère deux éclats supplémentaires autour de l’impact.")
+        case .extraPieces: return L("Deux pièces de mur en plus à chaque phase de construction.")
         }
     }
 

@@ -4,12 +4,15 @@ options:
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
+  developmentLanguage: fr
 targets:
   Bastions:
     type: application
     platform: iOS
     sources:
       - Bastions
+    entitlements:
+      path: Bastions/Bastions.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bastions2026.app

@@ -14,14 +14,14 @@ enum TutorialStep {
 
     var text: String {
         switch self {
-        case .rotate: return "Voici ta pièce de rempart. Touche « Pivoter » pour la tourner."
-        case .place: return "Touche la brèche à droite du rempart pour y poser la pièce et fermer l’enceinte."
-        case .finishBuild: return "Enceinte fermée, le cristal est protégé ! Touche « Terminer » pour lancer le siège."
-        case .selectCannon: return "Une catapulte approche. Touche l’un de tes canons pour le sélectionner."
-        case .aim: return "Touche la catapulte ennemie : la courbe en pointillés montre où tombera ton tir."
-        case .fire: return "Touche « FEU » pour tirer !"
-        case .freeFire: return "Continue : détruis la catapulte avant qu’elle n’ouvre une brèche."
-        case .repair: return "Répare les murs fissurés avec le marteau et rebouche les brèches avec tes pièces."
+        case .rotate: return L("Voici ta pièce de rempart. Touche « Pivoter » pour la tourner.")
+        case .place: return L("Touche la brèche à droite du rempart pour y poser la pièce et fermer l’enceinte.")
+        case .finishBuild: return L("Enceinte fermée, le cristal est protégé ! Touche « Terminer » pour lancer le siège.")
+        case .selectCannon: return L("Une catapulte approche. Touche l’un de tes canons pour le sélectionner.")
+        case .aim: return L("Touche la catapulte ennemie : la courbe en pointillés montre où tombera ton tir.")
+        case .fire: return L("Touche « FEU » pour tirer !")
+        case .freeFire: return L("Continue : détruis la catapulte avant qu’elle n’ouvre une brèche.")
+        case .repair: return L("Répare les murs fissurés avec le marteau et rebouche les brèches avec tes pièces.")
         }
     }
 }
@@ -87,7 +87,10 @@ final class GameSession: ObservableObject {
     @Published var windStrength = 0
     @Published var windAngle = 0.0
     @Published var shieldActive = false
-    @Published var paused = false
+    @Published var paused = false {
+        // Mettre en pause enregistre l'état exact : quitter l'app ne fait rien perdre.
+        didSet { if paused && !oldValue { saveSnapshot() } }
+    }
     @Published var upgradeChoices: [UpgradeKind] = []
     @Published var result: GameResult?
     @Published var tutorial: TutorialStep?
@@ -154,6 +157,9 @@ final class GameSession: ObservableObject {
             rng = SeededRNG(seed: level.seed ^ UInt64(Date().timeIntervalSince1970 * 1000))
         }
         cannons = level.cannons.enumerated().map { Cannon(id: $0.offset, cell: $0.element) }
+        for cell in level.validOutposts(land: land) {
+            cannons.append(Cannon(id: cannons.count, cell: cell, outpost: true, armed: false))
+        }
 
         if let saved {
             restore(saved)
@@ -177,6 +183,10 @@ final class GameSession: ObservableObject {
         enemiesSpawned = saved.enemiesSpawned
         wavesCleared = saved.wavesCleared
         refreshUpgrades()
+        if let live = saved.live, saved.phase != .finished {
+            restoreExact(live, phase: saved.phase)
+            return
+        }
         switch saved.phase {
         case .siege: recomputeTerritory(); beginSiege()
         case .repair: beginBuild(isRepair: true)
@@ -185,12 +195,59 @@ final class GameSession: ObservableObject {
         }
     }
 
+    private func restoreExact(_ live: LiveState, phase savedPhase: GamePhase) {
+        if live.cannons.count == cannons.count { cannons = live.cannons }
+        timeRemaining = live.timeRemaining
+        clock = live.clock
+        siegeClock = live.siegeClock
+        shieldTime = live.shieldTime
+        enemies = live.enemies
+        projectiles = live.projectiles
+        pendingSpawns = live.pendingSpawns
+        windBase = live.windBase
+        rng = live.rng
+        nextID = live.nextID
+        currentPiece = live.currentPiece
+        nextPiece = live.nextPiece
+        piecesLeft = live.piecesLeft
+        repairCharges = live.repairCharges
+        openingQueue = live.opening
+        phase = savedPhase
+        recomputeTerritory()
+        if savedPhase == .upgradeChoice {
+            upgradeChoices = live.upgradeChoices
+        } else {
+            selectedCannon = live.selectedCannon
+            target = live.target
+            hasTarget = live.target != nil
+            // La partie reprend en pause : le joueur relance quand il est prêt.
+            paused = true
+        }
+        audio.setTheme(savedPhase == .siege ? .siege : .calm)
+        // L'affichage doit être juste dès l'écran de pause, avant la première image de jeu.
+        updateWind()
+        if savedPhase == .siege {
+            publishSiege()
+            publishAim()
+        }
+        publishSeconds()
+        publishCannons()
+    }
+
     func saveSnapshot() {
         guard phase != .finished else { return }
+        let live = LiveState(
+            timeRemaining: timeRemaining, clock: clock, siegeClock: siegeClock, shieldTime: shieldTime,
+            cannons: cannons, enemies: enemies, projectiles: projectiles, pendingSpawns: pendingSpawns,
+            windBase: windBase, rng: rng, nextID: nextID, currentPiece: currentPiece, nextPiece: nextPiece,
+            piecesLeft: piecesLeft, repairCharges: repairCharges, target: target,
+            selectedCannon: selectedCannon, opening: openingQueue, upgradeChoices: upgradeChoices
+        )
         store.data.savedGame = SavedGame(
             mode: mode, phase: phase, waveIndex: waveIndex, walls: walls,
             crystalHP: crystalHP, score: score, runUpgrades: runUpgrades,
-            enemiesDestroyed: enemiesDestroyed, enemiesSpawned: enemiesSpawned, wavesCleared: wavesCleared
+            enemiesDestroyed: enemiesDestroyed, enemiesSpawned: enemiesSpawned, wavesCleared: wavesCleared,
+            live: live
         )
     }
 
@@ -264,12 +321,16 @@ final class GameSession: ObservableObject {
         currentPiece = drawPiece()
         nextPiece = drawPiece()
         recomputeTerritory()
+        for cannon in cannons where cannon.outpost && !territory.contains(cannon.cell) {
+            events.append(.text(L("Entoure ce canon"), cannon.cell.center + CGPoint(x: 0, y: 0.8), .neutral))
+        }
+        audio.setTheme(.calm)
         publishSeconds()
         publishCannons()
         if isRepair {
-            showBanner("Réparation", "Rebouche les brèches avant la prochaine vague")
+            showBanner(L("Réparation"), L("Rebouche les brèches avant la prochaine vague"))
         } else {
-            showBanner("Construction", "Ferme l’enceinte autour du cristal")
+            showBanner(L("Construction"), L("Ferme l’enceinte autour du cristal"))
         }
         saveSnapshot()
     }
@@ -319,7 +380,7 @@ final class GameSession: ObservableObject {
         audio.play(.place)
         Haptics.light()
         if enclosed && !wasEnclosed {
-            events.append(.text("Enceinte fermée !", level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
+            events.append(.text(L("Enceinte fermée !"), level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
             audio.play(.upgrade, volume: 0.7)
             Haptics.success()
         }
@@ -382,25 +443,32 @@ final class GameSession: ObservableObject {
         audio.play(.tap)
     }
 
-    /// Le cristal est protégé si aucune case libre ne le relie au bord de l'île.
+    /// Une zone est fermée si aucune case libre ne la relie au bord de l'île.
     /// La propagation se fait en 4 directions : deux murs en diagonale suffisent donc à fermer.
-    func recomputeTerritory() {
-        var seen: Set<Cell> = [level.crystal]
-        var queue = [level.crystal]
-        var open = false
-        search: while let cell = queue.popLast() {
+    func enclosedRegion(from start: Cell) -> Set<Cell>? {
+        var seen: Set<Cell> = [start]
+        var queue = [start]
+        while let cell = queue.popLast() {
             for neighbor in cell.neighbors4 {
                 if walls[neighbor] != nil || seen.contains(neighbor) { continue }
-                if !land.contains(neighbor) {
-                    open = true
-                    break search
-                }
+                if !land.contains(neighbor) { return nil }
                 seen.insert(neighbor)
                 queue.append(neighbor)
             }
         }
-        territory = open ? [] : seen
-        if enclosed == open { enclosed = !open }
+        return seen
+    }
+
+    /// Le territoire réunit l'enceinte du cristal et les annexes fermées autour des canons avancés.
+    func recomputeTerritory() {
+        let main = enclosedRegion(from: level.crystal)
+        var all = main ?? []
+        for cannon in cannons where cannon.outpost && !all.contains(cannon.cell) {
+            if let annex = enclosedRegion(from: cannon.cell) { all.formUnion(annex) }
+        }
+        territory = all
+        let closed = main != nil
+        if enclosed != closed { enclosed = closed }
         wallsVersion += 1
     }
 
@@ -411,9 +479,9 @@ final class GameSession: ObservableObject {
         if enclosed {
             let bonus = territory.count * 5
             score += bonus
-            events.append(.text("Territoire +\(bonus)", level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
+            events.append(.text(L("Territoire +%lld", bonus), level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
         } else {
-            events.append(.text("Cristal exposé !", level.crystal.center + CGPoint(x: 0, y: 1.2), .bad))
+            events.append(.text(L("Cristal exposé !"), level.crystal.center + CGPoint(x: 0, y: 1.2), .bad))
             damageCrystal(20, ignoreShield: true)
             if crystalHP <= 0 {
                 finish(victory: false)
@@ -437,6 +505,7 @@ final class GameSession: ObservableObject {
         }
         upgradeChoices = picks
         phase = .upgradeChoice
+        audio.setTheme(.calm)
         saveSnapshot()
     }
 
@@ -494,6 +563,12 @@ final class GameSession: ObservableObject {
         data.shards += shards
         data.savedGame = nil
         store.data = data
+        audio.setTheme(.calm)
+        switch mode {
+        case .survival: GameCenter.shared.submit(score, to: GameCenter.survivalBoard)
+        case .daily: GameCenter.shared.submit(score, to: GameCenter.dailyBoard)
+        case .campaign: break
+        }
 
         let countsAsBest = mode == .survival || victory || { if case .daily = mode { return true } else { return false } }()
         result = GameResult(

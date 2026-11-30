@@ -7,11 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		069E444800858C6287133E13 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69772EF4488A78EE000D8D63 /* Localization.swift */; };
 		11ADD08FC9247F3E5C912106 /* intro.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 7DB0AA81F9CFB67AF937705F /* intro.mp4 */; };
 		13DBEE332E0E9FE611E1D3DE /* UpgradesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55AC23B5BF2E1AE38AE6CEB /* UpgradesView.swift */; };
 		1B5BE4FA4644C784AFF3945D /* Upgrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0F6460DD67E895C9617EEB2 /* Upgrade.swift */; };
+		25FA16F14931A2BD66202A12 /* BalanceBot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 182D8A8BA5E68EA24E669E58 /* BalanceBot.swift */; };
 		29565E0DFBD4B72B27794FC2 /* AudioManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C29F1D8C09224ADC6F2F370 /* AudioManager.swift */; };
 		324B248F9A6D64ED0488C9A8 /* Entities.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A7569959E4FED26A63B8CE4 /* Entities.swift */; };
+		3E67359DF5CA887AB864511C /* GameCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8FBEC8834278E79AB0BF5B2 /* GameCenter.swift */; };
 		3F3AFA2833DF139D286AD6A8 /* MainMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B22793A6F0FF593AED1CD16 /* MainMenuView.swift */; };
 		4936AED95B64A54E0ED26D03 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E387187829A7149D86FD8F46 /* RootView.swift */; };
 		560A2C1E48AA58BEDEDD2222 /* Level.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C0D44B60D08F72FE468636E /* Level.swift */; };
@@ -31,24 +34,29 @@
 		D8D91F79A40A9EB33636F88E /* ProgressStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52D875C7282EF3A6DC95609 /* ProgressStore.swift */; };
 		D9F90D6A8C2556EB2AB61993 /* Piece.swift in Sources */ = {isa = PBXBuildFile; fileRef = 722B0CA9406A2CBD388E3692 /* Piece.swift */; };
 		E08E2593868459FD330D088A /* Backdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F857481326BB04D78B9E060 /* Backdrop.swift */; };
+		E4976AF4E3C8E5A6FA94292F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9785D6A37CC47E3F6719DA98 /* PrivacyInfo.xcprivacy */; };
 		EBDDB3326B1481A0BA3B321D /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 332108D1974548D5F9E6E525 /* Haptics.swift */; };
 		ED949DBB2AE61956392E5A09 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2730C7B63EEA5F28484C8A49 /* Theme.swift */; };
+		F74A81481A6BC2D640427896 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 356AC7723C3405C15FDF5BFA /* Localizable.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0F052B7E0DDFDF6BB7FE5AAC /* GameScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameScene.swift; sourceTree = "<group>"; };
+		182D8A8BA5E68EA24E669E58 /* BalanceBot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BalanceBot.swift; sourceTree = "<group>"; };
 		21058988721682ACD0B3E9E5 /* LevelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LevelCatalog.swift; sourceTree = "<group>"; };
 		241848A2430302BEB83D6074 /* Art.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Art.swift; sourceTree = "<group>"; };
 		2730C7B63EEA5F28484C8A49 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		288269B83A8299A4E6A6302B /* Grid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Grid.swift; sourceTree = "<group>"; };
 		28EBB45F050E90E66AE6D03C /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
 		332108D1974548D5F9E6E525 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		35E6A6DE42DFB389DC9FCE86 /* Bastions.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Bastions.entitlements; sourceTree = "<group>"; };
 		4140492EB6F2A39D4FF4576C /* GameSession+Siege.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GameSession+Siege.swift"; sourceTree = "<group>"; };
 		4F7830DF486154AC4BDB897D /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		4F9FF70391F8D5D65EF479A3 /* GameOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameOverlays.swift; sourceTree = "<group>"; };
 		5E3371C07B7B3A663C928F5D /* EntityNodes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntityNodes.swift; sourceTree = "<group>"; };
 		638FC3045E060DCEB2D56AB9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		640F40630A95BB757B4409FD /* Bastions.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Bastions.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		69772EF4488A78EE000D8D63 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		6A7569959E4FED26A63B8CE4 /* Entities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Entities.swift; sourceTree = "<group>"; };
 		6B22793A6F0FF593AED1CD16 /* MainMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenuView.swift; sourceTree = "<group>"; };
 		6F857481326BB04D78B9E060 /* Backdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Backdrop.swift; sourceTree = "<group>"; };
@@ -56,11 +64,15 @@
 		7A5422C1DA4A50E0B80BEEF7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7DB0AA81F9CFB67AF937705F /* intro.mp4 */ = {isa = PBXFileReference; path = intro.mp4; sourceTree = "<group>"; };
 		8C0D44B60D08F72FE468636E /* Level.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Level.swift; sourceTree = "<group>"; };
+		9785D6A37CC47E3F6719DA98 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9C29F1D8C09224ADC6F2F370 /* AudioManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioManager.swift; sourceTree = "<group>"; };
 		A3C2BA5A9EFED1BE5B2508E9 /* CampaignMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampaignMapView.swift; sourceTree = "<group>"; };
 		A55AC23B5BF2E1AE38AE6CEB /* UpgradesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpgradesView.swift; sourceTree = "<group>"; };
 		B0F6460DD67E895C9617EEB2 /* Upgrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Upgrade.swift; sourceTree = "<group>"; };
+		B8FBEC8834278E79AB0BF5B2 /* GameCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCenter.swift; sourceTree = "<group>"; };
+		D2DE9A2C42B284C03F983E01 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		E387187829A7149D86FD8F46 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		F1AD6902AE74BB40D39FF4BC /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		F2E5CB56EC711D40721FAEDF /* GameSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameSession.swift; sourceTree = "<group>"; };
 		F52D875C7282EF3A6DC95609 /* ProgressStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -70,6 +82,8 @@
 			isa = PBXGroup;
 			children = (
 				7A5422C1DA4A50E0B80BEEF7 /* Assets.xcassets */,
+				35E6A6DE42DFB389DC9FCE86 /* Bastions.entitlements */,
+				9785D6A37CC47E3F6719DA98 /* PrivacyInfo.xcprivacy */,
 				72720502A330C524D394FA8D /* Game */,
 				D32FE6841E2BD537C153F0B0 /* Models */,
 				C8E5A29CE51591C699F5F37D /* Resources */,
@@ -84,7 +98,9 @@
 			isa = PBXGroup;
 			children = (
 				9C29F1D8C09224ADC6F2F370 /* AudioManager.swift */,
+				B8FBEC8834278E79AB0BF5B2 /* GameCenter.swift */,
 				332108D1974548D5F9E6E525 /* Haptics.swift */,
+				69772EF4488A78EE000D8D63 /* Localization.swift */,
 				F52D875C7282EF3A6DC95609 /* ProgressStore.swift */,
 			);
 			path = Services;
@@ -120,6 +136,7 @@
 		72720502A330C524D394FA8D /* Game */ = {
 			isa = PBXGroup;
 			children = (
+				182D8A8BA5E68EA24E669E58 /* BalanceBot.swift */,
 				F2E5CB56EC711D40721FAEDF /* GameSession.swift */,
 				4140492EB6F2A39D4FF4576C /* GameSession+Siege.swift */,
 			);
@@ -138,6 +155,7 @@
 			isa = PBXGroup;
 			children = (
 				7DB0AA81F9CFB67AF937705F /* intro.mp4 */,
+				356AC7723C3405C15FDF5BFA /* Localizable.strings */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -199,11 +217,12 @@
 				};
 			};
 			buildConfigurationList = 367B197B5A3C0F280C315055 /* Build configuration list for PBXProject "Bastions" */;
-			developmentRegion = en;
+			developmentRegion = fr;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
 				en,
+				fr,
 			);
 			mainGroup = FA85F0B20D6954822427F2A6;
 			minimizedProjectReferenceProxies = 1;
@@ -223,6 +242,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				72ED32A60061B8B7C15FF780 /* Assets.xcassets in Resources */,
+				F74A81481A6BC2D640427896 /* Localizable.strings in Resources */,
+				E4976AF4E3C8E5A6FA94292F /* PrivacyInfo.xcprivacy in Resources */,
 				11ADD08FC9247F3E5C912106 /* intro.mp4 in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -237,9 +258,11 @@
 				A52B5743DD63BAC5A07A3D49 /* Art.swift in Sources */,
 				29565E0DFBD4B72B27794FC2 /* AudioManager.swift in Sources */,
 				E08E2593868459FD330D088A /* Backdrop.swift in Sources */,
+				25FA16F14931A2BD66202A12 /* BalanceBot.swift in Sources */,
 				A9454B4CC66F60B50461259D /* CampaignMapView.swift in Sources */,
 				324B248F9A6D64ED0488C9A8 /* Entities.swift in Sources */,
 				7ADF768954368BF56E91073F /* EntityNodes.swift in Sources */,
+				3E67359DF5CA887AB864511C /* GameCenter.swift in Sources */,
 				A7292EA95820BB41B07D25FF /* GameOverlays.swift in Sources */,
 				7F96BFBEA42EE2F3C23CE29E /* GameScene.swift in Sources */,
 				5D341A8FBB626D4D316AB038 /* GameSession+Siege.swift in Sources */,
@@ -249,6 +272,7 @@
 				EBDDB3326B1481A0BA3B321D /* Haptics.swift in Sources */,
 				560A2C1E48AA58BEDEDD2222 /* Level.swift in Sources */,
 				CAB9628FD34FCF03FC4E985B /* LevelCatalog.swift in Sources */,
+				069E444800858C6287133E13 /* Localization.swift in Sources */,
 				3F3AFA2833DF139D286AD6A8 /* MainMenuView.swift in Sources */,
 				D9F90D6A8C2556EB2AB61993 /* Piece.swift in Sources */,
 				D8D91F79A40A9EB33636F88E /* ProgressStore.swift in Sources */,
@@ -262,6 +286,18 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		356AC7723C3405C15FDF5BFA /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				F1AD6902AE74BB40D39FF4BC /* en */,
+				D2DE9A2C42B284C03F983E01 /* fr */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		3B73D65C551F97C0216E9564 /* Release */ = {
@@ -324,6 +360,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Bastions/Bastions.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -415,6 +452,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Bastions/Bastions.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

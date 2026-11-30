@@ -17,6 +17,7 @@ final class AppRouter: ObservableObject {
 
     func go(_ screen: Screen) {
         AudioManager.shared.play(.tap)
+        if case .game = screen {} else { AudioManager.shared.setTheme(.calm) }
         withAnimation(.easeInOut(duration: 0.3)) {
             self.screen = screen
         }
@@ -36,6 +37,9 @@ struct BastionsApp: App {
 
     init() {
         AudioManager.shared.start()
+        #if DEBUG
+        BalanceBot.runIfRequested()
+        #endif
     }
 
     var body: some Scene {
@@ -58,12 +62,24 @@ struct RootView: View {
 
     var body: some View {
         GeometryReader { geo in
+            // Les menus sont agrandis d'un bloc sur les grands écrans ; l'écran de jeu gère
+            // lui-même son interface pour laisser la scène en pleine résolution.
+            let scale = isInGame ? 1 : UIScale.factor(for: geo.size)
             content
-                .environment(\.isNarrow, geo.size.width < 760)
+                .environment(\.isNarrow, geo.size.width / scale < 760)
+                .frame(width: geo.size.width / scale, height: geo.size.height / scale)
+                .scaleEffect(scale)
+                .frame(width: geo.size.width, height: geo.size.height)
         }
+        .task { GameCenter.shared.authenticateIfEnabled() }
         #if DEBUG
         .onAppear(perform: applyDebugArguments)
         #endif
+    }
+
+    private var isInGame: Bool {
+        if case .game = router.screen { return true }
+        return false
     }
 
     private var content: some View {
@@ -100,6 +116,7 @@ struct RootView: View {
         case "upgrades": router.screen = .upgrades
         case "settings": router.screen = .settings
         case "help": router.screen = .help
+        case "resume": router.screen = .game(.resume, 0)
         case "survival": router.screen = .game(.new(.survival), 0)
         case "daily": router.screen = .game(.new(.daily(LevelCatalog.todayKey())), 0)
         default:

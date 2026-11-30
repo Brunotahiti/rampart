@@ -21,9 +21,18 @@ extension GameSession {
         shieldTime = upgrades.shieldDuration
         enemies = []
         projectiles = []
-        for i in cannons.indices { cannons[i].cooldown = 0 }
+        for i in cannons.indices {
+            cannons[i].cooldown = 0
+            guard cannons[i].outpost else { continue }
+            // Un canon avancé n'est armé que s'il est enclos au moment où le siège commence.
+            cannons[i].armed = territory.contains(cannons[i].cell)
+            if cannons[i].armed {
+                events.append(.text(L("Canon avancé armé"), cannons[i].cell.center + CGPoint(x: 0, y: 0.8), .good))
+            }
+        }
         target = nil
         hasTarget = false
+        audio.setTheme(.siege)
 
         if tutorial == .rotate || tutorial == .place || tutorial == .finishBuild {
             tutorial = .selectCannon
@@ -31,16 +40,16 @@ extension GameSession {
             tutorial = nil
             store.data.tutorialDone = true
         }
-        selectedCannon = tutorial == .selectCannon ? nil : cannons.first(where: { $0.isAlive })?.id
+        selectedCannon = tutorial == .selectCannon ? nil : cannons.first(where: { $0.isUsable })?.id
 
         let direction = rng.range(0...(2 * .pi))
         let strength = level.wind * rng.range(0.7...1.0)
         windBase = CGVector(dx: cos(direction) * strength, dy: sin(direction) * strength)
 
         if let total = totalWaves {
-            showBanner("Siège — vague \(waveIndex + 1)/\(total)", "Défends le cristal !")
+            showBanner(L("Siège — vague %lld/%lld", waveIndex + 1, total), L("Défends le cristal !"))
         } else {
-            showBanner("Siège — vague \(waveIndex + 1)", "Défends le cristal !")
+            showBanner(L("Siège — vague %lld", waveIndex + 1), L("Défends le cristal !"))
         }
         saveSnapshot()
         spawnDue()
@@ -56,7 +65,7 @@ extension GameSession {
         score += 250
         wavesCleared += 1
         waveIndex += 1
-        events.append(.text("Vague repoussée +250", level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
+        events.append(.text(L("Vague repoussée +250"), level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
         if let total = totalWaves, waveIndex >= total {
             finish(victory: true)
         } else {
@@ -90,7 +99,7 @@ extension GameSession {
         }
     }
 
-    private func publishSiege() {
+    func publishSiege() {
         let remaining = enemies.count + pendingSpawns.count
         if remaining != enemiesRemaining { enemiesRemaining = remaining }
         let shield = shieldTime > 0
@@ -98,14 +107,14 @@ extension GameSession {
         publishCannons()
         var fireable = false
         if let id = selectedCannon, let cannon = cannons.first(where: { $0.id == id }) {
-            fireable = cannon.isAlive && cannon.cooldown <= 0 && target != nil
+            fireable = cannon.isUsable && cannon.cooldown <= 0 && target != nil
                 && tutorial != .selectCannon && tutorial != .aim
         }
         if fireable != canFire { canFire = fireable }
     }
 
     func publishCannons() {
-        let states = cannons.map { CannonStatus(id: $0.id, alive: $0.isAlive, ready: $0.cooldown <= 0) }
+        let states = cannons.map { CannonStatus(id: $0.id, alive: $0.isAlive, ready: $0.cooldown <= 0, armed: $0.armed) }
         if states != cannonStates { cannonStates = states }
     }
 
@@ -116,7 +125,7 @@ extension GameSession {
     @discardableResult
     func siegeTouch(at point: CGPoint, began: Bool) -> Bool {
         guard phase == .siege, !paused else { return false }
-        if began, let cannon = cannons.first(where: { $0.isAlive && $0.cell.center.distance(to: point) < 0.8 }) {
+        if began, let cannon = cannons.first(where: { $0.isUsable && $0.cell.center.distance(to: point) < 0.8 }) {
             selectCannon(cannon.id)
             return true
         }
@@ -126,7 +135,7 @@ extension GameSession {
     }
 
     func selectCannon(_ id: Int) {
-        guard phase == .siege, let cannon = cannons.first(where: { $0.id == id }), cannon.isAlive else { return }
+        guard phase == .siege, let cannon = cannons.first(where: { $0.id == id }), cannon.isUsable else { return }
         if selectedCannon != id {
             selectedCannon = id
             audio.play(.tap)
@@ -152,7 +161,7 @@ extension GameSession {
         publishAim()
     }
 
-    private func publishAim() {
+    func publishAim() {
         guard let shot = currentBallistics() else { return }
         let power = Int((shot.power * 100).rounded())
         // Angle de tir tendu correspondant à cette fraction de la portée maximale.
@@ -209,7 +218,7 @@ extension GameSession {
         if tutorial == .fire { tutorial = .freeFire }
 
         // Passe au prochain canon prêt pour enchaîner les tirs sans manipulation.
-        if let other = cannons.first(where: { $0.isAlive && $0.cooldown <= 0 }) {
+        if let other = cannons.first(where: { $0.isUsable && $0.cooldown <= 0 }) {
             selectedCannon = other.id
         }
         publishSiege()
@@ -231,7 +240,9 @@ extension GameSession {
     }
 
     private func spawn(_ spec: SpawnSpec) {
-        let hp = spec.kind.baseHP * (spec.armored ? 2 : 1)
+        // Le blindage ajoute moitié plus de résistance (réglé par simulation : le double rendait
+        // les derniers niveaux ingagnables).
+        let hp = spec.armored ? spec.kind.baseHP * 3 / 2 : spec.kind.baseHP
         let laneY = [2.5, 5.5, 8.5][spec.slot % 3]
         var enemy = Enemy(id: nextID, kind: spec.kind, armored: spec.armored, hp: hp, maxHP: hp, pos: .zero)
         nextID += 1
@@ -304,7 +315,7 @@ extension GameSession {
     }
 
     private func fireBallista(from: CGPoint) {
-        let alive = cannons.filter { $0.isAlive }
+        let alive = cannons.filter { $0.isUsable }
         var aim: CGPoint
         if !alive.isEmpty {
             aim = alive[rng.int(alive.count)].cell.center
@@ -481,9 +492,9 @@ extension GameSession {
             audio.play(.impact)
             Haptics.medium()
             if !cannons[index].isAlive {
-                events.append(.text("Canon hors service", p.to + CGPoint(x: 0, y: 0.8), .bad))
+                events.append(.text(L("Canon hors service"), p.to + CGPoint(x: 0, y: 0.8), .bad))
                 if selectedCannon == cannons[index].id {
-                    selectedCannon = cannons.first(where: { $0.isAlive })?.id
+                    selectedCannon = cannons.first(where: { $0.isUsable })?.id
                 }
             }
         } else {
@@ -503,7 +514,7 @@ extension GameSession {
             let wasEnclosed = enclosed
             recomputeTerritory()
             if wasEnclosed && !enclosed {
-                events.append(.text("Brèche !", cell.center + CGPoint(x: 0, y: 0.8), .bad))
+                events.append(.text(L("Brèche !"), cell.center + CGPoint(x: 0, y: 0.8), .bad))
             }
         } else {
             walls[cell] = remaining

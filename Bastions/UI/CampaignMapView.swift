@@ -17,7 +17,7 @@ struct CampaignMapView: View {
         ZStack {
             SkyBackground()
             VStack(spacing: 10) {
-                ScreenHeader(title: "Campagne", trailing: "\(store.totalStars) étoiles",
+                ScreenHeader(title: L("Campagne"), trailing: L("%lld étoiles", store.totalStars),
                              trailingIcon: "star.fill", trailingTint: Palette.gold) { router.go(.menu) }
                 HStack(spacing: 14) {
                     GeometryReader { geo in
@@ -120,7 +120,7 @@ private struct LevelCard: View {
         let level = LevelCatalog.campaign[index]
         let locked = index >= store.data.unlocked
         VStack(alignment: .leading, spacing: 8) {
-            Text("NIVEAU \(index + 1)")
+            Text(L("NIVEAU %lld", index + 1))
                 .font(.rounded(13)).tracking(2).foregroundStyle(Palette.turquoise)
             Text(level.name)
                 .font(.rounded(22, .heavy)).foregroundStyle(.white)
@@ -138,15 +138,15 @@ private struct LevelCard: View {
             }
             Label(level.lesson, systemImage: "lightbulb.fill")
                 .font(.rounded(13, .semibold)).foregroundStyle(Palette.gold)
-            Label("Décor : \(level.theme.name)", systemImage: "cloud.sun.fill")
+            Label(L("Décor : %@", L(level.theme.name)), systemImage: "cloud.sun.fill")
                 .font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.7))
-            Label("\(level.waves.count) vagues · record \(store.data.bestScores[index] ?? 0)", systemImage: "trophy.fill")
+            Label(L("%lld vagues · record %lld", level.waves.count, store.data.bestScores[index] ?? 0), systemImage: "trophy.fill")
                 .font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.7))
             Spacer(minLength: 0)
             Button {
                 router.play(.new(.campaign(index)))
             } label: {
-                Label(locked ? "Verrouillé" : "Jouer", systemImage: locked ? "lock.fill" : "play.fill")
+                Label(locked ? L("Verrouillé") : L("Jouer"), systemImage: locked ? "lock.fill" : "play.fill")
             }
             .buttonStyle(BastionButtonStyle(kind: .primary, height: 52))
             .disabled(locked)

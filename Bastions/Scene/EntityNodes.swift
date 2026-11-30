@@ -60,9 +60,15 @@ final class CannonNode: SKNode {
     let barrel = SKSpriteNode(texture: Art.cannonBarrel)
     private let base = SKSpriteNode(texture: Art.cannonBase)
     private let light = SKSpriteNode(texture: Art.glow, size: CGSize(width: 22, height: 22))
+    private let marker = SKSpriteNode(texture: Art.ring, size: CGSize(width: 50, height: 50))
 
     override init() {
         super.init()
+        marker.colorBlendFactor = 1
+        marker.zPosition = -1
+        marker.isHidden = true
+        marker.run(.repeatForever(.sequence([.scale(to: 1.12, duration: 0.6), .scale(to: 0.94, duration: 0.6)])))
+        addChild(marker)
         addChild(base)
         barrel.anchorPoint = CGPoint(x: 0.22, y: 0.5)
         barrel.zPosition = 1
@@ -78,9 +84,17 @@ final class CannonNode: SKNode {
         fatalError("init(coder:) n'est pas utilisé")
     }
 
-    func sync(_ cannon: Cannon, aimAngle: CGFloat?) {
+    /// `enclosed` : le canon est actuellement entouré de murs. `building` : phase de construction.
+    func sync(_ cannon: Cannon, aimAngle: CGFloat?, enclosed: Bool, building: Bool) {
         barrel.zRotation = aimAngle ?? cannon.angle
-        light.alpha = cannon.isAlive && cannon.cooldown <= 0 ? 0.9 : 0.1
+        if cannon.outpost {
+            // En construction, l'anneau dit si le canon avancé sera armé au prochain siège.
+            let ready = building ? enclosed : cannon.armed
+            marker.isHidden = !building
+            marker.color = UIColor(hex: enclosed ? 0x2ED3C6 : 0xFFD772)
+            alpha = ready ? 1 : 0.5
+        }
+        light.alpha = cannon.isUsable && cannon.cooldown <= 0 ? 0.9 : 0.1
         let dead = !cannon.isAlive
         base.color = .black
         barrel.color = .black

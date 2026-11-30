@@ -37,7 +37,7 @@ struct UpgradeChoiceOverlay: View {
                                     .foregroundStyle(.white.opacity(0.85))
                                     .multilineTextAlignment(.center)
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text("Niveau \(session.upgrades[kind]) → \(session.upgrades[kind] + 1)")
+                                Text(L("Niveau %lld → %lld", session.upgrades[kind], session.upgrades[kind] + 1))
                                     .font(.rounded(13)).foregroundStyle(kind.tint)
                             }
                             .padding(narrow ? 9 : 14)
@@ -117,7 +117,7 @@ struct PauseOverlay: View {
                             Label("Menu principal", systemImage: "house.fill")
                         }
                         .buttonStyle(BastionButtonStyle(kind: .quiet, height: 46))
-                        Text("La partie est sauvegardée au début de chaque phase.")
+                        Text("La partie est sauvegardée : tu peux quitter et la reprendre exactement ici.")
                             .font(.rounded(12, .medium))
                             .foregroundStyle(.white.opacity(0.6))
                             .multilineTextAlignment(.center)
@@ -146,15 +146,15 @@ struct ResultOverlay: View {
     @State private var starsShown = 0
 
     private var title: String {
-        if session.mode == .survival { return "Citadelle tombée" }
-        return result.victory ? "Victoire !" : "Défaite"
+        if session.mode == .survival { return L("Citadelle tombée") }
+        return result.victory ? L("Victoire !") : L("Défaite")
     }
 
     private var subtitle: String {
         if session.mode == .survival {
-            return "Tu as tenu \(result.wavesCleared) vague\(result.wavesCleared > 1 ? "s" : "")."
+            return L("Vagues repoussées : %lld", result.wavesCleared)
         }
-        return result.victory ? "Le cristal est sauvé." : "Le cristal s’est éteint."
+        return result.victory ? L("Le cristal est sauvé.") : L("Le cristal s’est éteint.")
     }
 
     private var nextLevel: Int? {
@@ -190,7 +190,7 @@ struct ResultOverlay: View {
                         Label("Nouveau record !", systemImage: "trophy.fill")
                             .font(.rounded(15)).foregroundStyle(Palette.gold)
                     } else {
-                        Text("Record : \(result.best)")
+                        Text(L("Record : %lld", result.best))
                             .font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.7))
                     }
                 }
@@ -198,10 +198,10 @@ struct ResultOverlay: View {
 
                 VStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 6) {
-                        row("flag.fill", "Vagues repoussées", "\(result.wavesCleared)", Palette.coral)
-                        row("scope", "Engins détruits", "\(result.enemiesDestroyed)", Palette.turquoise)
-                        row("diamond.fill", "État du cristal", "\(result.crystalPercent) %", Palette.violet)
-                        row("sparkles", "Récompense", "+\(result.shards) éclats", Palette.gold)
+                        row("flag.fill", L("Vagues repoussées"), "\(result.wavesCleared)", Palette.coral)
+                        row("scope", L("Engins détruits"), "\(result.enemiesDestroyed)", Palette.turquoise)
+                        row("diamond.fill", L("État du cristal"), "\(result.crystalPercent) %", Palette.violet)
+                        row("sparkles", L("Récompense"), L("+%lld éclats", result.shards), Palette.gold)
                     }
                     .padding(.bottom, 4)
                     if let next = nextLevel {

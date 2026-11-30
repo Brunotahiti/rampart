@@ -6,21 +6,21 @@ struct MainMenuView: View {
 
     private var playSubtitle: String {
         if let saved = store.data.savedGame {
-            return "Reprendre : \(saved.mode.title)"
+            return L("Reprendre : %@", saved.mode.title)
         }
         return GameMode.campaign(store.nextCampaignIndex).title
     }
 
     var body: some View {
         GeometryReader { geo in
-            let large = geo.size.height > 600
+            let large = geo.size.height > 640
             ZStack {
                 SkyBackground()
                 HStack(spacing: large ? 60 : (geo.size.width < 760 ? 12 : 28)) {
                     VStack(spacing: 16) {
                         LogoView(scale: large ? 1.5 : (geo.size.width < 760 ? 0.72 : 0.95))
                         HStack(spacing: 10) {
-                            ShardChip(text: geo.size.width < 760 ? "\(store.data.shards)" : "\(store.data.shards) éclats")
+                            ShardChip(text: geo.size.width < 760 ? "\(store.data.shards)" : L("%lld éclats", store.data.shards))
                             HStack(spacing: 6) {
                                 Image(systemName: "star.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.gold)
                                 Text("\(store.totalStars)/\(LevelCatalog.campaign.count * 3)")
@@ -50,23 +50,23 @@ struct MainMenuView: View {
                         .buttonStyle(BastionButtonStyle(kind: .primary, height: large ? 76 : 62))
 
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                            MenuTile(icon: "map.fill", title: "Campagne",
-                                     subtitle: "\(min(store.data.unlocked, LevelCatalog.campaign.count))/\(LevelCatalog.campaign.count) niveaux",
+                            MenuTile(icon: "map.fill", title: L("Campagne"),
+                                     subtitle: L("%lld/%lld niveaux", min(store.data.unlocked, LevelCatalog.campaign.count), LevelCatalog.campaign.count),
                                      tint: Palette.turquoise) { router.go(.campaign) }
-                            MenuTile(icon: "infinity", title: "Survie",
-                                     subtitle: "Record : \(store.data.survivalBest)",
+                            MenuTile(icon: "infinity", title: L("Survie"),
+                                     subtitle: L("Record : %lld", store.data.survivalBest),
                                      tint: Palette.coral) { router.play(.new(.survival)) }
-                            MenuTile(icon: "calendar", title: "Défi du jour",
-                                     subtitle: "Aujourd’hui : \(store.data.dailyBest[LevelCatalog.todayKey()] ?? 0)",
+                            MenuTile(icon: "calendar", title: L("Défi du jour"),
+                                     subtitle: L("Aujourd’hui : %lld", store.data.dailyBest[LevelCatalog.todayKey()] ?? 0),
                                      tint: Palette.gold) { router.play(.new(.daily(LevelCatalog.todayKey()))) }
-                            MenuTile(icon: "arrow.up.circle.fill", title: "Améliorations",
-                                     subtitle: "Renforce ta citadelle",
+                            MenuTile(icon: "arrow.up.circle.fill", title: L("Améliorations"),
+                                     subtitle: L("Renforce ta citadelle"),
                                      tint: Palette.violet) { router.go(.upgrades) }
-                            MenuTile(icon: "gearshape.fill", title: "Réglages",
-                                     subtitle: "Son, vibrations, effets",
+                            MenuTile(icon: "gearshape.fill", title: L("Réglages"),
+                                     subtitle: L("Son, vibrations, effets"),
                                      tint: Palette.mist) { router.go(.settings) }
-                            MenuTile(icon: "questionmark.circle.fill", title: "Aide",
-                                     subtitle: "Règles du jeu",
+                            MenuTile(icon: "questionmark.circle.fill", title: L("Aide"),
+                                     subtitle: L("Règles du jeu"),
                                      tint: Palette.mist) { router.go(.help) }
                         }
                     }
