@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Bastions";
+"NSLocalNetworkUsageDescription" = "Bastions utilise le réseau local pour relier deux appareils proches en mode deux joueurs.";
+"NSBluetoothAlwaysUsageDescription" = "Bastions utilise le Bluetooth pour relier deux appareils proches en mode deux joueurs.";

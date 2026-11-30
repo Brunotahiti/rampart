@@ -26,6 +26,7 @@ targets:
         NSLocalNetworkUsageDescription: Bastions utilise le réseau local pour relier deux appareils proches en mode deux joueurs.
         NSBluetoothAlwaysUsageDescription: Bastions utilise le Bluetooth pour relier deux appareils proches en mode deux joueurs.
         NSBonjourServices: [_bastions-duo._tcp, _bastions-duo._udp]
+        ITSAppUsesNonExemptEncryption: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bastions2026.app
@@ -36,3 +37,4 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 95B46VW3ZB
