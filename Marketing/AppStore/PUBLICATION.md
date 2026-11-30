@@ -73,16 +73,25 @@ les textes d'autorisation sont dans `project.yml`.
 | Élément | Emplacement | Format |
 | --- | --- | --- |
 | Captures iPhone 6,9" (FR) | `iPhone-6.9-pouces/` | 2868×1320, sans transparence |
+| Captures iPhone 6,3" (FR et EN) | `iPhone-6.3-pouces/`, `en/iPhone-6.3-pouces/` | 2622×1206, redimensionnées depuis les 6,9" |
 | Captures iPad 13" (FR) | `iPad-13-pouces/` | 2752×2064, sans transparence |
 | Captures iPhone 6,9" (EN) | `en/iPhone-6.9-pouces/` | 2868×1320, sans transparence |
 | Captures iPad 13" (EN) | `en/iPad-13-pouces/` | 2064×2752 (portrait), sans transparence |
 | Pages personnalisées (EN) | `en/pages-personnalisees/` | mêmes formats que les françaises |
 | Aperçu vidéo iPhone | `apercu-video/apercu-iphone-6.9.mp4` | 1920×886, 30 i/s, 27 s |
+| En-tête de la page produit | `en-tete-et-recherche/en-tete-3840x1646.png` | 3840×1646 (21:9), PNG sans transparence |
+| Image des résultats de recherche | `en-tete-et-recherche/resultats-recherche-3504x2336.png` | 3504×2336 (3:2), PNG sans transparence |
 
 L'aperçu vidéo est une vraie séquence de jeu, pilotée par le mode démo. Sa piste audio est
 silencieuse : le simulateur n'enregistre pas le son. Les captures existent en français et en anglais :
 dans App Store Connect, ajoute la langue « Anglais » à la fiche et glisse-y le dossier `en/`.
 L'aperçu vidéo, lui, montre l'interface en français.
+
+L'en-tête et l'image des résultats de recherche sont des illustrations générées avec
+Higgsfield à partir de `higgsfield/keyart.png`. Elles portent le titre du jeu : « L'Ère des sièges »
+dans `en-tete-et-recherche/`, « The Age of Sieges » dans `en/en-tete-et-recherche/`.
+La citadelle et le titre sont placés au centre, dans la zone sûre indiquée par Apple ; vérifie
+le cadrage avec le bouton « Aperçu » d'App Store Connect.
 
 La vidéo `higgsfield/intro.mp4` est une cinématique générée : elle sert d'intro dans le jeu
 et de matériel promotionnel, pas d'aperçu App Store.
