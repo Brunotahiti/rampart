@@ -6,6 +6,9 @@ enum LevelCatalog {
     private static let chasm = IslandShape(phase: 2.3, holes: [Cell(11, 5), Cell(11, 6), Cell(6, 9), Cell(5, 1), Cell(1, 6)])
     private static let crescent = IslandShape(phase: 3.1, holes: [Cell(0, 4), Cell(0, 5), Cell(0, 6), Cell(1, 5), Cell(12, 3), Cell(12, 7)])
     private static let citadel = IslandShape(rx: 6.8, ry: 5.9, phase: 0.9)
+    private static let islet = IslandShape(rx: 5.3, ry: 4.6, phase: 2.0)
+    private static let prow = IslandShape(cx: 7.2, rx: 6.6, phase: 1.2)
+    private static let shattered = IslandShape(phase: 0.2, holes: [Cell(1, 3), Cell(2, 8), Cell(10, 2), Cell(11, 8), Cell(0, 5), Cell(12, 5), Cell(5, 0), Cell(7, 10)])
     private static let islands = [IslandShape(), plateau, chasm, crescent]
 
     private static let twoCannons = [Cell(8, 6), Cell(8, 4)]
@@ -272,6 +275,185 @@ enum LevelCatalog {
                 wave(64, .boss(at: 0), .cat(0, at: 6), .cat(2, at: 10, armored: true), .air(0, at: 14), .sap(1, at: 20), .bal(4, at: 26))
             ],
             seed: 1818
+        ),
+        // MARK: Acte III — les terres brisées
+        LevelDefinition(
+            name: L("Table rase"),
+            objective: L("Aucun mur ne t’attend : bâtis toute l’enceinte toi-même."),
+            lesson: L("Tout à bâtir"),
+            difficulty: 3, theme: SkyTheme.all[7],
+            cannons: threeCannons, outposts: [Cell(11, 5)],
+            buildTime: 60, repairTime: 26, pieceTier: 2, reserve: 11, wind: 0.3,
+            waves: [
+                wave(38, .cat(0), .cat(2, at: 4), .bal(1, at: 7)),
+                wave(42, .cat(3), .ram(1, at: 3), .bal(4, at: 5), .air(0, at: 9), .cat(5, at: 11)),
+                wave(44, .cat(0, armored: true), .cat(2, at: 2), .sap(0, at: 5), .ram(2, at: 8), .air(1, at: 12))
+            ],
+            seed: 1919, bare: true
+        ),
+        LevelDefinition(
+            name: L("La girouette"),
+            objective: L("Le vent tourne sans cesse : réajuste chaque tir."),
+            lesson: L("Vent tournant"),
+            difficulty: 4, theme: SkyTheme.all[1], island: plateau,
+            gaps: 3, cannons: threeCannons, outposts: [Cell(11, 5), Cell(1, 5)],
+            pieceTier: 2, reserve: 7, wind: 0.8,
+            waves: [
+                wave(40, .cat(0), .cat(2, at: 3), .bal(4, at: 5), .ram(1, at: 9), .air(0, at: 12)),
+                wave(44, .cat(3), .cat(5, at: 2), .air(0, at: 4), .bal(1, at: 6), .sap(2, at: 10), .ram(0, at: 13)),
+                wave(46, .cat(0, armored: true), .cat(2, at: 2), .bal(6, at: 4), .cat(4, at: 6, armored: true), .ram(0, at: 7), .air(1, at: 11), .sap(1, at: 14))
+            ],
+            seed: 2020, windTurn: 0.12
+        ),
+        LevelDefinition(
+            name: L("Le rocher"),
+            objective: L("Défends un îlot minuscule où chaque case compte."),
+            lesson: L("Espace réduit"),
+            difficulty: 4, theme: SkyTheme.all[2], island: islet,
+            ringHalfWidth: 2, ringHalfHeight: 2, gaps: 2,
+            cannons: [Cell(7, 6), Cell(7, 4), Cell(5, 5)],
+            pieceTier: 1, reserve: 5, wind: 0.5,
+            waves: [
+                wave(40, .cat(0), .cat(2, at: 2), .bal(1, at: 5), .ram(1, at: 8)),
+                wave(44, .cat(3), .bal(4, at: 2), .sap(0, at: 4), .air(0, at: 7), .cat(5, at: 9), .ram(2, at: 12)),
+                wave(46, .cat(0, armored: true), .cat(2, at: 3), .bal(7, at: 4), .sap(1, at: 6), .air(1, at: 10), .ram(0, at: 14))
+            ],
+            seed: 2121
+        ),
+        LevelDefinition(
+            name: L("L’escadre"),
+            objective: L("Une flotte de dirigeables cuirassés fond sur tes arrières."),
+            lesson: L("Flotte aérienne"),
+            difficulty: 4, theme: SkyTheme.all[6],
+            gaps: 3, cannons: threeCannons, outposts: [Cell(6, 9), Cell(6, 1)],
+            pieceTier: 2, reserve: 7, wind: 0.5,
+            waves: [
+                wave(40, .air(0), .cat(0, at: 2), .air(1, at: 6), .bal(1, at: 8)),
+                wave(44, .air(0, armored: true), .cat(2, at: 2), .air(1, at: 5), .bal(4, at: 7), .air(0, at: 12)),
+                wave(48, .air(1, armored: true), .air(0, at: 3, armored: true), .cat(0, at: 4), .cat(5, at: 6), .air(1, at: 10), .ram(1, at: 12), .air(0, at: 16))
+            ],
+            seed: 2222
+        ),
+        LevelDefinition(
+            name: L("La ruée"),
+            objective: L("Béliers et sapeurs chargent en masse : ne les laisse pas passer."),
+            lesson: L("Charge massive"),
+            difficulty: 4, theme: SkyTheme.all[0], island: crescent,
+            gaps: 3, cannons: threeCannons, outposts: [Cell(6, 9), Cell(6, 1)],
+            pieceTier: 2, reserve: 7, wind: 0.4,
+            waves: [
+                wave(38, .ram(1), .sap(0, at: 3), .cat(0, at: 4), .ram(2, at: 7), .sap(2, at: 10), .ram(0, at: 13)),
+                wave(42, .sap(1), .ram(0, at: 2, armored: true), .cat(0, at: 4), .ram(2, at: 5), .bal(1, at: 6), .sap(0, at: 9), .ram(1, at: 12), .sap(2, at: 15)),
+                wave(46, .ram(0, armored: true), .sap(1, at: 2), .ram(2, at: 4), .cat(2, at: 5), .bal(4, at: 7), .sap(0, at: 8), .air(0, at: 9), .ram(1, at: 11, armored: true), .sap(2, at: 14), .sap(1, at: 18))
+            ],
+            seed: 2323
+        ),
+        LevelDefinition(
+            name: L("Les jumeaux"),
+            objective: L("Deux Colosses attaquent ensemble : abats-les tous les deux."),
+            lesson: L("Deux Colosses"),
+            difficulty: 5, theme: SkyTheme.all[8], island: citadel,
+            ringHalfWidth: 4, ringHalfHeight: 3, gaps: 3,
+            cannons: [Cell(9, 7), Cell(9, 3), Cell(3, 5), Cell(9, 5)],
+            buildTime: 34, repairTime: 24, pieceTier: 2, reserve: 8, wind: 0.4,
+            waves: [
+                wave(40, .cat(1), .cat(4, at: 3), .bal(3, at: 5), .ram(1, at: 8)),
+                wave(42, .cat(3), .bal(5, at: 2), .sap(0, at: 5), .air(1, at: 7), .ram(2, at: 10)),
+                wave(92, .boss(0), .boss(2, at: 30), .sap(1, at: 48))
+            ],
+            seed: 2424
+        ),
+        LevelDefinition(
+            name: L("La proue"),
+            objective: L("Ton cristal est en première ligne, tout près de l’ennemi."),
+            lesson: L("Cristal avancé"),
+            difficulty: 4, theme: SkyTheme.all[5], island: prow,
+            crystal: Cell(8, 5), gaps: 3,
+            cannons: [Cell(10, 6), Cell(10, 4), Cell(6, 5)], outposts: [Cell(2, 5), Cell(8, 9)],
+            pieceTier: 2, reserve: 7, wind: 0.5,
+            waves: [
+                wave(40, .cat(0), .cat(2, at: 2), .bal(4, at: 4), .ram(1, at: 7)),
+                wave(44, .cat(4, armored: true), .bal(1, at: 2), .ram(0, at: 4), .air(0, at: 6), .sap(2, at: 9), .cat(3, at: 11), .ram(1, at: 14), .air(1, at: 16)),
+                wave(46, .cat(0, armored: true), .cat(2, at: 2), .bal(4, at: 4), .ram(1, at: 6), .bal(6, at: 8), .sap(0, at: 9), .air(1, at: 11), .ram(2, at: 15))
+            ],
+            seed: 2525
+        ),
+        LevelDefinition(
+            name: L("L’archipel brisé"),
+            objective: L("L’île est criblée de failles : bâtis avec ce qu’il reste."),
+            lesson: L("Île morcelée"),
+            difficulty: 4, theme: SkyTheme.all[3], island: shattered,
+            gaps: 3, cannons: threeCannons, outposts: [Cell(6, 9), Cell(6, 1)],
+            pieceTier: 2, reserve: 7, wind: 0.6,
+            waves: [
+                wave(40, .cat(0), .cat(5, at: 2), .bal(1, at: 4), .sap(1, at: 7), .ram(0, at: 10)),
+                wave(44, .cat(2, armored: true), .air(0, at: 2), .bal(6, at: 4), .ram(2, at: 6), .sap(0, at: 9), .air(1, at: 12)),
+                wave(46, .cat(0, armored: true), .cat(3, at: 2), .bal(7, at: 4), .ram(1, at: 5, armored: true), .air(0, at: 8), .sap(2, at: 11), .cat(5, at: 13)),
+                wave(48, .cat(1, armored: true), .cat(4, at: 2), .bal(5, at: 4), .sap(1, at: 6), .ram(0, at: 9), .air(1, at: 11), .sap(0, at: 15))
+            ],
+            seed: 2626
+        ),
+        LevelDefinition(
+            name: L("Blizzard"),
+            objective: L("Un vent violent qui tourne, et des engins cuirassés."),
+            lesson: L("Tempête tournante"),
+            difficulty: 5, theme: SkyTheme.all[7], island: plateau,
+            gaps: 3, cannons: threeCannons, outposts: [Cell(11, 5), Cell(1, 5)],
+            pieceTier: 2, reserve: 7, wind: 1.05,
+            waves: [
+                wave(42, .cat(0, armored: true), .cat(2, at: 3), .bal(1, at: 5), .ram(1, at: 8), .air(0, at: 11)),
+                wave(46, .cat(4, armored: true), .bal(3, at: 2), .air(0, at: 4), .ram(0, at: 7, armored: true), .sap(2, at: 10), .cat(5, at: 12), .air(1, at: 15)),
+                wave(48, .cat(0, armored: true), .cat(2, at: 2, armored: true), .bal(6, at: 4), .air(1, at: 7), .ram(1, at: 10), .sap(0, at: 13), .ram(2, at: 16, armored: true))
+            ],
+            seed: 2727, windTurn: 0.16
+        ),
+        LevelDefinition(
+            name: L("Sans relâche"),
+            objective: L("Cinq vagues d’affilée, presque sans temps pour réparer."),
+            lesson: L("Endurance"),
+            difficulty: 5, theme: SkyTheme.all[4], island: chasm,
+            gaps: 3, cannons: threeCannons, outposts: [Cell(1, 4)],
+            buildTime: 26, repairTime: 12, pieceTier: 2, reserve: 5, wind: 0.6,
+            waves: [
+                wave(36, .cat(0), .cat(2, at: 2), .bal(1, at: 4), .ram(1, at: 7)),
+                wave(38, .cat(3), .air(0, at: 2), .sap(0, at: 5), .bal(4, at: 6), .ram(2, at: 9)),
+                wave(40, .cat(0, armored: true), .cat(5, at: 2), .ram(1, at: 4), .air(1, at: 7), .sap(2, at: 10)),
+                wave(42, .cat(2), .bal(6, at: 2), .bal(7, at: 4), .sap(1, at: 5), .ram(0, at: 8), .air(0, at: 11)),
+                wave(44, .cat(0, armored: true), .cat(3, at: 2), .ram(2, at: 4, armored: true), .air(1, at: 6), .sap(0, at: 9), .bal(1, at: 11))
+            ],
+            seed: 2828
+        ),
+        LevelDefinition(
+            name: L("Terre brûlée"),
+            objective: L("Rebâtis la citadelle de zéro, puis affronte le Colosse."),
+            lesson: L("Reconstruction"),
+            difficulty: 5, theme: SkyTheme.all[6],
+            cannons: threeCannons, outposts: [Cell(11, 5), Cell(6, 9)],
+            buildTime: 52, repairTime: 24, pieceTier: 2, reserve: 10, wind: 0.5,
+            waves: [
+                wave(40, .cat(0), .cat(2, at: 2), .bal(4, at: 4), .ram(1, at: 7), .sap(0, at: 10)),
+                wave(44, .cat(3, armored: true), .air(0, at: 2), .bal(6, at: 4), .ram(2, at: 6), .sap(1, at: 9), .air(1, at: 12)),
+                wave(46, .cat(0, armored: true), .cat(5, at: 2), .bal(7, at: 4), .ram(0, at: 6), .sap(2, at: 9), .air(0, at: 12)),
+                wave(62, .boss(at: 0), .cat(0, at: 6), .sap(1, at: 12), .air(1, at: 18), .cat(2, at: 26, armored: true))
+            ],
+            seed: 2929, bare: true
+        ),
+        LevelDefinition(
+            name: L("Le crépuscule des Colosses"),
+            objective: L("L’ultime bataille : cinq vagues, puis deux Colosses."),
+            lesson: L("Ultime bataille"),
+            difficulty: 5, theme: SkyTheme.all[8], island: citadel,
+            ringHalfWidth: 4, ringHalfHeight: 3, gaps: 4,
+            cannons: [Cell(9, 7), Cell(9, 3), Cell(3, 5), Cell(9, 5)],
+            buildTime: 36, repairTime: 26, pieceTier: 2, reserve: 9, wind: 0.6,
+            waves: [
+                wave(42, .cat(1), .cat(4, at: 2), .bal(3, at: 4), .sap(1, at: 6), .air(0, at: 9), .ram(0, at: 11)),
+                wave(44, .cat(3, armored: true), .cat(5, at: 2), .bal(6, at: 4), .ram(1, at: 5), .sap(0, at: 8), .air(1, at: 10)),
+                wave(46, .cat(1, armored: true), .cat(6, at: 2), .bal(7, at: 4), .air(0, at: 5), .ram(2, at: 7, armored: true), .sap(1, at: 12)),
+                wave(48, .cat(4, armored: true), .bal(3, at: 2), .bal(5, at: 4), .sap(2, at: 5), .air(1, at: 8), .ram(0, at: 10)),
+                wave(90, .boss(0), .cat(4, at: 12), .boss(2, at: 26), .air(0, at: 44), .sap(1, at: 56))
+            ],
+            seed: 3030
         )
     ]
 

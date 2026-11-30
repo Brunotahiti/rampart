@@ -17,7 +17,10 @@ struct SkyTheme {
         SkyTheme(name: "Crépuscule", top: 0x1B1446, mid: 0x7B3FA0, bottom: 0xFF8A65, island: 0x4FA39A, cliff: 0x5A3F66, cloud: 0xFFC2B0),
         SkyTheme(name: "Nuit profonde", top: 0x050818, mid: 0x0F1B4D, bottom: 0x25357A, island: 0x3C7F8C, cliff: 0x2E2B55, cloud: 0x6E7BC4, stars: true),
         SkyTheme(name: "Orage", top: 0x1C2333, mid: 0x3B4A63, bottom: 0x7C8AA0, island: 0x5C8F7A, cliff: 0x4A4658, cloud: 0x9AA7BD),
-        SkyTheme(name: "Aurore boréale", top: 0x0A1238, mid: 0x1F6F8B, bottom: 0x7EF0C9, island: 0x58B0A0, cliff: 0x3D3A6B, cloud: 0xB8F5E4, stars: true)
+        SkyTheme(name: "Aurore boréale", top: 0x0A1238, mid: 0x1F6F8B, bottom: 0x7EF0C9, island: 0x58B0A0, cliff: 0x3D3A6B, cloud: 0xB8F5E4, stars: true),
+        SkyTheme(name: "Braise", top: 0x2A0A12, mid: 0x9C2F2A, bottom: 0xFFB25C, island: 0x8C9A5A, cliff: 0x4A2E2A, cloud: 0xFFC9A0),
+        SkyTheme(name: "Givre", top: 0x16305E, mid: 0x6FA8D8, bottom: 0xEAF6FF, island: 0x8FC7CF, cliff: 0x5F7896, cloud: 0xFFFFFF),
+        SkyTheme(name: "Éclipse", top: 0x07030F, mid: 0x3A1456, bottom: 0xC2496B, island: 0x5E7FA8, cliff: 0x33264D, cloud: 0x9C6FB8, stars: true)
     ]
 }
 
@@ -74,6 +77,10 @@ struct LevelDefinition {
     var endless = false
     var seed: UInt64 = 1
     var openingPieces: [PieceShape] = []
+    /// Aucun rempart au départ : toute l'enceinte est à bâtir.
+    var bare = false
+    /// Vitesse de rotation du vent pendant le siège, en radians par seconde.
+    var windTurn = 0.0
 
     var totalWaves: Int? { endless ? nil : waves.count }
 
@@ -119,6 +126,7 @@ struct LevelDefinition {
 
     /// Rempart de départ : l'anneau, moins quelques brèches à refermer.
     func initialWalls(hp: Int, land: Set<Cell>) -> [Cell: Int] {
+        if bare { return [:] }
         let ring = ringCells()
         var removed = Set(gapCells)
         if gapCells.isEmpty {

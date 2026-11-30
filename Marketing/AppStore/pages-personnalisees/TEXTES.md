@@ -25,10 +25,10 @@ Promotional text (EN)
 Nom de référence : `Le Colosse`
 
 Texte promotionnel (FR)
-> 18 niveaux, des sapeurs qui font sauter tes murs et une forteresse volante à abattre. Bâtis, vise malgré le vent, tiens bon jusqu'à l'assaut final.
+> 30 niveaux, des sapeurs qui font sauter tes murs et des forteresses volantes à abattre. Bâtis, vise malgré le vent, tiens bon jusqu'à l'assaut final.
 
 Promotional text (EN)
-> 18 levels, sappers blowing up your walls and a flying fortress to bring down. Build, aim through the wind and hold until the final assault.
+> 30 levels, sappers blowing up your walls and flying fortresses to bring down. Build, aim through the wind and hold until the final assault.
 
 À utiliser pour : joueurs de stratégie qui cherchent du défi et du contenu solo.
 

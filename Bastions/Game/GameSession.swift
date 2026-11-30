@@ -359,7 +359,7 @@ final class GameSession: ObservableObject {
     /// Le vent oscille autour d'une direction de base : rafales et légères sautes d'orientation.
     private func updateWind() {
         let gust = 1 + 0.35 * sin(clock * 0.7)
-        let swing = 0.3 * sin(clock * 0.43)
+        let swing = 0.3 * sin(clock * 0.43) + level.windTurn * clock
         let c = cos(swing), s = sin(swing)
         wind = CGVector(
             dx: (windBase.dx * c - windBase.dy * s) * gust,

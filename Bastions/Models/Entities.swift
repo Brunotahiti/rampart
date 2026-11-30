@@ -74,9 +74,9 @@ struct SpawnSpec: Codable {
         SpawnSpec(kind: .sapper, slot: lane, delay: delay, armored: false)
     }
 
-    /// Le Colosse occupe toujours l'îlot central.
-    static func boss(at delay: Double = 0) -> SpawnSpec {
-        SpawnSpec(kind: .colossus, slot: 1, delay: delay, armored: false)
+    /// Le Colosse occupe l'îlot central, sauf quand ils sont deux.
+    static func boss(_ slot: Int = 1, at delay: Double = 0) -> SpawnSpec {
+        SpawnSpec(kind: .colossus, slot: slot, delay: delay, armored: false)
     }
 }
 

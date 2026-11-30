@@ -98,7 +98,7 @@ Dans un archipel de citadelles flottantes, protège le cristal qui fait vivre ta
 Pose tes remparts pièce par pièce, ferme l'enceinte, puis repousse catapultes, balistes,
 béliers et dirigeables à coups de canon — en tenant compte du vent. Entre deux vagues,
 répare tes murs et choisis une amélioration.
-• Campagne de 18 niveaux, dont deux combats contre le Colosse
+• Campagne de 30 niveaux en trois actes, dont cinq combats contre les Colosses
 • Mode survie et défi du jour
 • Deux joueurs à proximité : duel, alliance ou citadelle commune
 • Six améliorations permanentes
@@ -109,7 +109,7 @@ In an archipelago of floating citadels, protect the crystal that keeps your fort
 Lay your ramparts piece by piece, close the walls, then drive back catapults, ballistas,
 rams and airships with cannon fire — and mind the wind. Between waves, repair your walls
 and pick an upgrade.
-• 18-level campaign, with two Colossus boss fights
+• 30-level campaign in three acts, with five Colossus boss fights
 • Survival mode and daily challenge
 • Two players nearby: duel, alliance or shared citadel
 • Six permanent upgrades
