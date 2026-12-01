@@ -290,7 +290,7 @@
 				};
 			};
 			buildConfigurationList = 367B197B5A3C0F280C315055 /* Build configuration list for PBXProject "Bastions" */;
-			developmentRegion = fr;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,

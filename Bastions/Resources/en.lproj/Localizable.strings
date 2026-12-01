@@ -390,3 +390,6 @@
 "En face, un château ennemi tire sur le tien et déploie ses engins. Perce son rempart au canon, puis frappe le donjon : en campagne, le niveau est gagné quand le château est rasé. Pendant que tu répares, l’ennemi répare aussi et rebouche ses brèches. Un Colosse en vie rend le donjon intouchable." = "Across the gap, an enemy castle fires at yours and deploys its engines. Breach its walls with your cannons, then hit the keep: in the campaign, a level is won when the castle is razed. While you repair, the enemy repairs too and patches its breaches. While a Colossus lives, the keep cannot be harmed.";
 "Le château ennemi est rasé." = "The enemy castle is razed.";
 "Les Colosses sont tombés. Le ciel est libre." = "The Colossi have fallen. The sky is free.";
+"Langue" = "Language";
+"Auto" = "Auto";
+"La langue changera au prochain lancement du jeu." = "The language will change the next time you launch the game.";

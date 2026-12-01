@@ -6,6 +6,8 @@ struct SettingsControls: View {
     var compact = false
     @Environment(\.isNarrow) private var narrow
     @EnvironmentObject private var store: ProgressStore
+    @State private var language = GameLanguage.current
+    @State private var languageChanged = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -34,6 +36,29 @@ struct SettingsControls: View {
                 .pickerStyle(.segmented)
             }
             .frame(minHeight: 44)
+            HStack(spacing: 12) {
+                Label("Langue", systemImage: "globe")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: narrow ? 138 : 170, alignment: .leading)
+                Picker("Langue", selection: $language) {
+                    Text("Auto").tag("")
+                    Text(verbatim: "English").tag("en")
+                    Text(verbatim: "Français").tag("fr")
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: language) { _, choice in
+                    GameLanguage.set(choice)
+                    languageChanged = true
+                }
+            }
+            .frame(minHeight: 44)
+            if languageChanged {
+                Text("La langue changera au prochain lancement du jeu.")
+                    .font(.rounded(13, .medium))
+                    .foregroundStyle(Palette.gold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Toggle(isOn: Binding(
                 get: { store.data.settings.largeUI ?? false },
                 set: { store.data.settings.largeUI = $0 }

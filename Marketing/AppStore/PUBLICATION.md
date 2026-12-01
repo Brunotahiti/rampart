@@ -78,11 +78,16 @@ les textes d'autorisation sont dans `project.yml`.
 | Captures iPad 13" (EN) | `en/iPad-13-pouces/` | 2064×2752 (portrait), sans transparence |
 | Pages personnalisées (EN) | `en/pages-personnalisees/` | mêmes formats que les françaises |
 | Aperçu vidéo iPhone | `apercu-video/apercu-iphone-6.9.mp4` | 1920×886, 30 i/s, 29 s |
+| Aperçu vidéo iPhone (EN) | `apercu-video/apercu-iphone-6.9-en.mp4` | 1920×886, 30 i/s, 29 s |
 
 L'aperçu vidéo est une vraie séquence de jeu, pilotée par le mode démo. Sa piste audio est
 silencieuse : le simulateur n'enregistre pas le son. Les captures existent en français et en anglais :
 dans App Store Connect, ajoute la langue « Anglais » à la fiche et glisse-y le dossier `en/`.
-L'aperçu vidéo, lui, montre l'interface en français.
+L'aperçu vidéo existe lui aussi dans les deux langues.
+
+Langue du jeu : l'anglais est la langue par défaut (tout appareil qui n'est pas en français
+l'affiche en anglais). Les réglages du jeu permettent de forcer l'anglais ou le français ;
+le changement s'applique au lancement suivant.
 
 La vidéo `higgsfield/intro.mp4` est une cinématique générée : elle sert d'intro dans le jeu
 et de matériel promotionnel, pas d'aperçu App Store.
