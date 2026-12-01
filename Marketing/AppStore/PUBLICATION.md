@@ -98,6 +98,11 @@ la campagne est gagné, avant l'écran de résultat ; elle peut être passée.
 Les captures, les pages personnalisées, l'aperçu vidéo et les images du site ont été refaits
 le 1er décembre 2026, après le passage au « château contre château ».
 
+Les 20 visuels de la page principale (iPhone et iPad, français et anglais) associent une
+capture réelle du jeu à une illustration générée avec Higgsfield (modèle GPT Image 2.6) ; les
+illustrations sont dans `Marketing/higgsfield/visuels/`. Les pages personnalisées gardent
+l'illustration d'origine en fond.
+
 Les décors peints du jeu (`Bastions/Resources/decor-*.jpg`) ont été générés avec Higgsfield ;
 les originaux sont dans `Marketing/higgsfield/decors/`.
 
