@@ -87,6 +87,16 @@ L'aperçu vidéo, lui, montre l'interface en français.
 La vidéo `higgsfield/intro.mp4` est une cinématique générée : elle sert d'intro dans le jeu
 et de matériel promotionnel, pas d'aperçu App Store.
 
+La vidéo `higgsfield/fin.mp4` (8 s, générée elle aussi) est jouée quand le dernier niveau de
+la campagne est gagné, avant l'écran de résultat ; elle peut être passée.
+
+> **À refaire avant l'envoi** : les captures, les pages personnalisées, l'aperçu vidéo et les
+> images du site datent d'avant le passage au « château contre château » et les décors
+> peints. Elles ne montrent plus le jeu tel qu'il est.
+
+Les décors peints du jeu (`Bastions/Resources/decor-*.jpg`) ont été générés avec Higgsfield ;
+les originaux sont dans `Marketing/higgsfield/decors/`.
+
 ## 5. Textes de la fiche
 
 **Nom** : Bastions : L'Ère des sièges
@@ -94,22 +104,25 @@ et de matériel promotionnel, pas d'aperçu App Store.
 **Sous-titre (EN)** : Build, defend, repair
 
 **Description (FR)**
-Dans un archipel de citadelles flottantes, protège le cristal qui fait vivre ta forteresse.
-Pose tes remparts pièce par pièce, ferme l'enceinte, puis repousse catapultes, balistes,
-béliers et dirigeables à coups de canon — en tenant compte du vent. Entre deux vagues,
+Château contre château, dans un archipel de citadelles flottantes. Pose tes remparts pièce
+par pièce, ferme l'enceinte autour de ton cristal, puis bombarde le château d'en face :
+perce son rempart, frappe son donjon et rase-le avant que ses catapultes, balistes, béliers
+et dirigeables n'aient raison du tien — en tenant compte du vent. Entre deux vagues,
 répare tes murs et choisis une amélioration.
-• Campagne de 30 niveaux en trois actes, dont cinq combats contre les Colosses
+• Campagne de 30 niveaux en trois actes : chacun a son décor et son château ennemi
+• Cinq combats contre les Colosses, gardiens des donjons
 • Mode survie et défi du jour
 • Deux joueurs à proximité : duel, alliance ou citadelle commune
 • Six améliorations permanentes
 • Entièrement hors connexion, sans compte, sans publicité ni achat intégré
 
 **Description (EN)**
-In an archipelago of floating citadels, protect the crystal that keeps your fortress alive.
-Lay your ramparts piece by piece, close the walls, then drive back catapults, ballistas,
-rams and airships with cannon fire — and mind the wind. Between waves, repair your walls
-and pick an upgrade.
-• 30-level campaign in three acts, with five Colossus boss fights
+Castle against castle, in an archipelago of floating citadels. Lay your ramparts piece by
+piece, close the walls around your crystal, then shell the castle across the way: breach
+its walls, hit its keep and raze it before its catapults, ballistas, rams and airships
+bring yours down — and mind the wind. Between waves, repair your walls and pick an upgrade.
+• 30-level campaign in three acts: each has its own scenery and enemy castle
+• Five fights against the Colossi, guardians of the keeps
 • Survival mode and daily challenge
 • Two players nearby: duel, alliance or shared citadel
 • Six permanent upgrades

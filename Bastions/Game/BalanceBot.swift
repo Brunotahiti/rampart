@@ -19,7 +19,7 @@ enum BalanceBot {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             ProgressStore.shared.data.tutorialDone = true
             for level in LevelCatalog.campaign.indices {
-                var wins = 0, crystal = 0, stars = 0, destroyed = 0, spawned = 0
+                var wins = 0, crystal = 0, stars = 0, destroyed = 0, spawned = 0, waves = 0, held = 0, dealt = 0
                 for run in 0..<runs {
                     let outcome = play(level, seed: UInt64(level * 1000 + run + 1))
                     wins += outcome.victory ? 1 : 0
@@ -27,10 +27,15 @@ enum BalanceBot {
                     stars += outcome.stars
                     destroyed += outcome.enemiesDestroyed
                     spawned += outcome.spawned
+                    waves += outcome.waves
+                    held += outcome.held ? 1 : 0
+                    dealt += outcome.dealt
                 }
                 print("BALANCE niveau=\(level + 1) victoires=\(wins)/\(runs) cristal=\(crystal / runs)% " +
                       "etoiles=\(String(format: "%.1f", Double(stars) / Double(runs))) " +
-                      "engins=\(destroyed)/\(spawned)")
+                      "engins=\(destroyed)/\(spawned) " +
+                      "vagues=\(String(format: "%.1f", Double(waves) / Double(runs)))/\(LevelCatalog.campaign[level].waves.count) " +
+                      "tenu=\(held)/\(runs) donjon=\(dealt / runs)")
             }
             print("BALANCE fin")
             fflush(stdout)
@@ -38,13 +43,23 @@ enum BalanceBot {
         }
     }
 
-    private static func play(_ level: Int, seed: UInt64) -> (victory: Bool, crystalPercent: Int, stars: Int, enemiesDestroyed: Int, spawned: Int) {
+    private static func play(_ level: Int, seed: UInt64) -> (victory: Bool, crystalPercent: Int, stars: Int, enemiesDestroyed: Int, spawned: Int, waves: Int, held: Bool, dealt: Int) {
         let session = GameSession(mode: .campaign(level), store: ProgressStore.shared)
         var rng = SeededRNG(seed: seed)
         var wait = 0.0
         var rotations = 0
         var steps = 0
+        // `held` : le cristal a tenu toutes les vagues prévues. `dealt` : dégâts infligés au
+        // donjon pendant ces vagues-là (avec `-debugKeep 9999`, la mesure n'est jamais écourtée).
+        let planned = session.level.waves.count
+        var held = false
+        var dealt = 0
         while session.result == nil && steps < 400_000 {
+            if session.waveIndex < planned { dealt = session.keepMaxHP - session.keepHP }
+            if session.waveIndex >= planned {
+                held = true
+                if session.keepMaxHP > 5000 { break }
+            }
             session.update(step)
             session.events.removeAll()
             steps += 1
@@ -64,8 +79,12 @@ enum BalanceBot {
             }
         }
         let result = session.result
+        if result?.victory == true {
+            held = true
+            dealt = session.keepMaxHP
+        }
         return (result?.victory ?? false, result?.crystalPercent ?? 0, result?.stars ?? 0,
-                session.enemiesDestroyed, session.enemiesSpawned)
+                session.enemiesDestroyed, session.enemiesSpawned, session.waveIndex + 1, held, dealt)
     }
 
     /// Une action de construction : réparer un mur fissuré, sinon reboucher une brèche du rempart.
@@ -98,7 +117,13 @@ enum BalanceBot {
     }
 
     private static func shoot(_ session: GameSession, _ rng: inout SeededRNG) {
-        guard let cannon = session.cannons.first(where: { $0.isUsable && $0.cooldown <= 0 }) else { return }
+        let ready = session.cannons.filter { $0.isUsable && $0.cooldown <= 0 }
+        guard var cannon = ready.first else { return }
+        let range = session.upgrades.cannonRange
+        // Comme un joueur, il prend un canon à portée de ce qu'il vise.
+        func pick(for goal: CGPoint) {
+            if let near = ready.first(where: { Double($0.cell.center.distance(to: goal)) <= range }) { cannon = near }
+        }
         let crystal = session.level.crystal.center
         // Priorité au danger immédiat : béliers proches, puis dirigeables, puis engins fixes.
         func threat(_ enemy: Enemy) -> Double {
@@ -111,12 +136,31 @@ enum BalanceBot {
             case .colossus: return 25
             }
         }
-        guard let enemy = session.enemies.min(by: { threat($0) < threat($1) }) else { return }
+        let worst = session.enemies.min(by: { threat($0) < threat($1) })
+        // Le château d'en face : toujours quand rien d'autre ne menace, de temps en temps
+        // quand il ne reste que des engins fixes, jamais tant qu'un engin court vers le rempart.
+        let mobile = worst.map { !$0.kind.isStationary } ?? false
+        if let spot = session.castleAimPoint(), !mobile, worst == nil || rng.chance(0.15) {
+            pick(for: spot)
+            session.selectCannon(cannon.id)
+            let flight = session.ballistics(from: cannon.cell.center, aim: spot).duration
+            // Une cible immobile se vise mieux qu'un engin : l'erreur est réduite.
+            session.setTarget(CGPoint(
+                x: spot.x - session.wind.dx * flight + rng.range(-aimError...aimError) * 0.7,
+                y: spot.y - session.wind.dy * flight + rng.range(-aimError...aimError) * 0.7
+            ))
+            session.update(0)
+            session.fire()
+            return
+        }
+        guard let enemy = worst else { return }
+        pick(for: enemy.pos)
         session.selectCannon(cannon.id)
         let flight = session.ballistics(from: cannon.cell.center, aim: enemy.pos).duration
         // Comme un joueur, il vise en avant des cibles qui courent — sans anticiper parfaitement.
         var lead = CGPoint.zero
-        if enemy.kind == .ram || enemy.kind == .sapper, let next = enemy.path.first, session.walls[next] == nil {
+        if enemy.kind == .ram || enemy.kind == .sapper, (enemy.hold ?? 0) <= 0,
+           let next = enemy.path.first, session.walls[next] == nil {
             let speed = enemy.kind == .sapper ? 1.7 : 0.9
             lead = CGPoint(x: cos(enemy.heading) * speed * flight * 0.8, y: sin(enemy.heading) * speed * flight * 0.8)
         }

@@ -163,6 +163,7 @@ struct ResultOverlay: View {
             return L("La citadelle alliée est tombée.")
         }
         if case .duel = session.mode, result.victory { return L("Ton adversaire est tombé.") }
+        if session.razeToWin, result.victory { return L("Le château ennemi est rasé.") }
         return result.victory ? L("Le cristal est sauvé.") : L("Le cristal s’est éteint.")
     }
 

@@ -102,6 +102,8 @@ struct Enemy: Codable {
     var home = CGPoint.zero
     var alt = CGPoint.zero
     var towardAlt = false
+    /// Secondes d'attente au pied du château ennemi avant de charger.
+    var hold: Double?
 }
 
 struct Cannon: Codable {
@@ -181,4 +183,10 @@ enum GameEvent: Codable {
     case crystalHit
     case shieldHit
     case text(String, CGPoint, TextTone)
+    case enemyWallHit(Cell)
+    case enemyWallDestroyed(Cell)
+    case enemyWallRepaired(Cell)
+    case keepHit
+    case keepShield
+    case keepDestroyed
 }
