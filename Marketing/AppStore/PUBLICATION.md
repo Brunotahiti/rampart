@@ -77,7 +77,7 @@ les textes d'autorisation sont dans `project.yml`.
 | Captures iPhone 6,9" (EN) | `en/iPhone-6.9-pouces/` | 2868×1320, sans transparence |
 | Captures iPad 13" (EN) | `en/iPad-13-pouces/` | 2064×2752 (portrait), sans transparence |
 | Pages personnalisées (EN) | `en/pages-personnalisees/` | mêmes formats que les françaises |
-| Aperçu vidéo iPhone | `apercu-video/apercu-iphone-6.9.mp4` | 1920×886, 30 i/s, 27 s |
+| Aperçu vidéo iPhone | `apercu-video/apercu-iphone-6.9.mp4` | 1920×886, 30 i/s, 29 s |
 
 L'aperçu vidéo est une vraie séquence de jeu, pilotée par le mode démo. Sa piste audio est
 silencieuse : le simulateur n'enregistre pas le son. Les captures existent en français et en anglais :
@@ -90,9 +90,8 @@ et de matériel promotionnel, pas d'aperçu App Store.
 La vidéo `higgsfield/fin.mp4` (8 s, générée elle aussi) est jouée quand le dernier niveau de
 la campagne est gagné, avant l'écran de résultat ; elle peut être passée.
 
-> **À refaire avant l'envoi** : l'aperçu vidéo (`apercu-video/`) date d'avant le passage au
-> « château contre château » et ne montre plus le jeu tel qu'il est. Les captures, les pages
-> personnalisées et les images du site, elles, ont été refaites le 1er décembre 2026.
+Les captures, les pages personnalisées, l'aperçu vidéo et les images du site ont été refaits
+le 1er décembre 2026, après le passage au « château contre château ».
 
 Les décors peints du jeu (`Bastions/Resources/decor-*.jpg`) ont été générés avec Higgsfield ;
 les originaux sont dans `Marketing/higgsfield/decors/`.
