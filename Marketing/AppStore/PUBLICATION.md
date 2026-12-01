@@ -77,8 +77,8 @@ les textes d'autorisation sont dans `project.yml`.
 | Captures iPhone 6,9" (EN) | `en/iPhone-6.9-pouces/` | 2868×1320, sans transparence |
 | Captures iPad 13" (EN) | `en/iPad-13-pouces/` | 2064×2752 (portrait), sans transparence |
 | Pages personnalisées (EN) | `en/pages-personnalisees/` | mêmes formats que les françaises |
-| En-tête de la fiche | `en-tete/en-tete-3840x1646.png` | 3840×1646, sans texte |
-| Résultats de recherche | `en-tete/recherche-1920x1280.png` (ou 3840×2560, plus flou) | 1920×1280, sans texte |
+| En-tête de la fiche | `en-tete/en-tete-3840x1646-fr.png` / `-en.png` | 3840×1646, avec le titre |
+| Résultats de recherche | `en-tete/recherche-1920x1280-fr.png` / `-en.png` (ou 3840×2560, plus flou) | 1920×1280, avec le titre |
 | Aperçu vidéo iPhone | `apercu-video/apercu-iphone-6.9.mp4` | 1920×886, 30 i/s, 29 s |
 | Aperçu vidéo iPhone (EN) | `apercu-video/apercu-iphone-6.9-en.mp4` | 1920×886, 30 i/s, 29 s |
 
