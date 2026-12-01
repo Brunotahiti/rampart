@@ -763,6 +763,8 @@ final class GameSession: ObservableObject {
     func finish(victory: Bool) {
         guard result == nil else { return }
         phase = .finished
+        // La partie est finie : plus aucune consigne du tutoriel ne doit rester à l'écran.
+        tutorial = nil
         waitingForPartner = false
         if mode.isMultiplayer && !mode.isShared && !victory && crystalHP <= 0 { net.send(.defeated) }
         projectiles = []
