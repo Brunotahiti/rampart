@@ -393,3 +393,26 @@
 "Langue" = "Language";
 "Auto" = "Auto";
 "La langue changera au prochain lancement du jeu." = "The language will change the next time you launch the game.";
+
+/* Variantes drôles (Bricolos et Ronchons). */
+"Brèche ! Oups." = "Breach! Oops.";
+"Brèche ! Qui a laissé ça ouvert ?" = "Breach! Who left that open?";
+"Canon hors service (il boude)" = "Cannon disabled (it's sulking)";
+"Canon hors service. Il fume." = "Cannon disabled. It's smoking.";
+"Vague repoussée +250. Bon débarras !" = "Wave repelled +250. Good riddance!";
+"Vague repoussée +250. Et que ça saute !" = "Wave repelled +250. And stay out!";
+"Cristal exposé ! Il a froid." = "Crystal exposed! It's cold.";
+"Cristal exposé ! Fermez la porte !" = "Crystal exposed! Close the door!";
+"Vagues repoussées : %lld. Les Bricolos vont faire la sieste." = "Waves repelled: %lld. The Bricolos need a nap.";
+"Vagues repoussées : %lld. Pas mal pour des amateurs." = "Waves repelled: %lld. Not bad for amateurs.";
+"La citadelle alliée est tombée. Elle avait oublié de fermer la porte." = "Your ally's citadel has fallen. Someone forgot to close the door.";
+"Ton adversaire est tombé. Sans rancune !" = "Your opponent has fallen. No hard feelings!";
+"Ton adversaire est tombé. Il s’en remettra." = "Your opponent has fallen. They'll get over it.";
+"Les Ronchons rentrent chez leur maman." = "The Grumblers are running home to mum.";
+"Cristal sauvé. Les Bricolos réclament une prime." = "Crystal saved. The Bricolos want a bonus.";
+"Les Ronchons sont partis bouder ailleurs." = "The Grumblers went off to sulk somewhere else.";
+"Le cristal s’est éteint. Quelqu’un a pensé à le recharger ?" = "The crystal has gone dark. Did anyone charge it?";
+"Les Ronchons dansent sur ton rempart." = "The Grumblers are dancing on your ramparts.";
+"Le cristal s’est éteint. Les Bricolos sont inconsolables." = "The crystal has gone dark. The Bricolos are inconsolable.";
+"Le château ennemi est rasé. Les Ronchons cherchent un nouveau logement." = "The enemy castle is razed. The Grumblers are looking for a new home.";
+"Le château ennemi est rasé. Il ne reste que la casserole du chef." = "The enemy castle is razed. Only the chief's saucepan is left.";

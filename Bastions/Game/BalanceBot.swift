@@ -44,7 +44,8 @@ enum BalanceBot {
     }
 
     private static func play(_ level: Int, seed: UInt64) -> (victory: Bool, crystalPercent: Int, stars: Int, enemiesDestroyed: Int, spawned: Int, waves: Int, held: Bool, dealt: Int) {
-        let session = GameSession(mode: .campaign(level), store: ProgressStore.shared)
+        // Graine fixe : la partie ne dépend plus de l'heure, seulement du niveau et du numéro d'essai.
+        let session = GameSession(mode: .campaign(level), store: ProgressStore.shared, seed: seed)
         var rng = SeededRNG(seed: seed)
         var wait = 0.0
         var rotations = 0
@@ -90,7 +91,10 @@ enum BalanceBot {
     /// Une action de construction : réparer un mur fissuré, sinon reboucher une brèche du rempart.
     private static func build(_ session: GameSession, _ rotations: inout Int) {
         let maxHP = session.upgrades.wallMaxHP
-        if session.repairCharges > 0, let cracked = session.walls.first(where: { $0.value < maxHP })?.key {
+        // Le mur fissuré le plus en haut à gauche : un ordre fixe, pas celui du dictionnaire,
+        // qui change à chaque lancement.
+        if session.repairCharges > 0,
+           let cracked = session.walls.filter({ $0.value < maxHP }).keys.min(by: { ($0.r, $0.c) < ($1.r, $1.c) }) {
             session.hammer(at: cracked)
             return
         }

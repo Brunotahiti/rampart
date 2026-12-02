@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planche des créatures</title>
+<style>
+  :root { --bg: #141a3a; --card: #1f2752; --ink: #f2f4ff; --muted: #a9b2dd; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 -apple-system, "Segoe UI", sans-serif; padding: 24px 16px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; }
+  section { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; }
+  figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .big svg { width: 168px; height: 192px; }
+  .ground { background: #3e7d4f; border-radius: 10px; padding: 14px; display: flex; gap: 10px; align-items: flex-end; }
+  .ground svg { display: block; }
+</style>
+</head>
+<body>
+<h1>Bastions — planche des créatures</h1>
+<p class="sub">Proposition à valider avant de dessiner toutes les poses dans le jeu. Agrandi ×6, puis à la taille réelle.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="bri" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5BE6DA"/><stop offset="1" stop-color="#1FA89E"/></linearGradient>
+    <linearGradient id="ron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9468B6"/><stop offset="1" stop-color="#5A3878"/></linearGradient>
+    <linearGradient id="hel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFB766"/><stop offset="1" stop-color="#E07A1F"/></linearGradient>
+    <linearGradient id="pot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C3CAD8"/><stop offset="1" stop-color="#7C859A"/></linearGradient>
+
+    <!-- ===== BRICOLO ===== -->
+    <g id="bri-feet"><ellipse cx="9.5" cy="29.5" rx="3.4" ry="2" fill="#178A82" stroke="#0B1030" stroke-width="1.2"/><ellipse cx="18.5" cy="29.5" rx="3.4" ry="2" fill="#178A82" stroke="#0B1030" stroke-width="1.2"/></g>
+    <g id="bri-body"><ellipse cx="14" cy="21" rx="11" ry="8.6" fill="url(#bri)" stroke="#0B1030" stroke-width="1.5"/></g>
+    <g id="bri-helmet">
+      <path d="M2.5 15 C 3 6, 25 6, 25.5 15 Z" fill="url(#hel)" stroke="#0B1030" stroke-width="1.5"/>
+      <rect x="12.6" y="5.6" width="2.8" height="9.4" fill="#FFD08F" opacity=".8"/>
+      <ellipse cx="14" cy="15" rx="13.2" ry="2.1" fill="#E07A1F" stroke="#0B1030" stroke-width="1.3"/>
+    </g>
+
+    <g id="bri-stand">
+      <use href="#bri-feet"/>
+      <path d="M4 21 L1.2 24.5 M24 21 L26.8 24.5" stroke="#1FA89E" stroke-width="2.6" stroke-linecap="round"/>
+      <use href="#bri-body"/>
+      <circle cx="10" cy="18.2" r="3.3" fill="#fff" stroke="#0B1030" stroke-width="1"/><circle cx="18" cy="18.2" r="3.3" fill="#fff" stroke="#0B1030" stroke-width="1"/>
+      <circle cx="10.7" cy="18.9" r="1.5" fill="#0B1030"/><circle cx="18.7" cy="18.9" r="1.5" fill="#0B1030"/>
+      <path d="M11.5 24.2 Q14 26.2 16.5 24.2" fill="none" stroke="#0B1030" stroke-width="1.2" stroke-linecap="round"/>
+      <use href="#bri-helmet"/>
+    </g>
+
+    <g id="bri-cheer">
+      <use href="#bri-feet"/>
+      <path d="M4.5 19 L1.5 11.5 M23.5 19 L26.5 11.5" stroke="#1FA89E" stroke-width="2.6" stroke-linecap="round"/>
+      <use href="#bri-body"/>
+      <path d="M7.2 18.6 Q10 16 12.8 18.6 M15.2 18.6 Q18 16 20.8 18.6" fill="none" stroke="#0B1030" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M10.5 22.6 Q14 22 17.5 22.6 Q16.8 27.4 14 27.4 Q11.2 27.4 10.5 22.6 Z" fill="#7A1E2E" stroke="#0B1030" stroke-width="1"/>
+      <ellipse cx="14" cy="25.8" rx="2" ry="1.2" fill="#FF8A9A"/>
+      <g transform="translate(0,-1.5)"><use href="#bri-helmet"/></g>
+    </g>
+
+    <g id="bri-panic">
+      <use href="#bri-feet"/>
+      <path d="M4.5 19.5 L0.8 14 M23.5 19.5 L27.5 16" stroke="#1FA89E" stroke-width="2.6" stroke-linecap="round"/>
+      <use href="#bri-body"/>
+      <circle cx="10" cy="18" r="3.7" fill="#fff" stroke="#0B1030" stroke-width="1"/><circle cx="18" cy="18" r="3.7" fill="#fff" stroke="#0B1030" stroke-width="1"/>
+      <circle cx="10" cy="18" r=".8" fill="#0B1030"/><circle cx="18" cy="18" r=".8" fill="#0B1030"/>
+      <ellipse cx="14" cy="25" rx="2.4" ry="2.8" fill="#7A1E2E" stroke="#0B1030" stroke-width="1"/>
+      <g transform="rotate(-18 14 15) translate(0,-5)"><use href="#bri-helmet"/></g>
+      <path d="M26 9 q1.4 2.4 0 3.2 q-1.4 -.8 0 -3.2Z" fill="#8FE9FF"/>
+    </g>
+
+    <!-- ===== RONCHON ===== -->
+    <g id="ron-feet"><path d="M6.5 28.5 L3 31 L11 31 Z M21.5 28.5 L25 31 L17 31 Z" fill="#3C2350" stroke="#0B1030" stroke-width="1.1" stroke-linejoin="round"/></g>
+    <g id="ron-body">
+      <path d="M14 9 C 20 9, 22.6 14, 23.6 20.5 C 24.6 27.5, 20 30, 14 30 C 8 30, 3.4 27.5, 4.4 20.5 C 5.4 14, 8 9, 14 9 Z" fill="url(#ron)" stroke="#0B1030" stroke-width="1.5"/>
+      <ellipse cx="14" cy="24.5" rx="6" ry="4.3" fill="#C9A8E0"/>
+    </g>
+    <g id="ron-pot">
+      <rect x="7" y="3.2" width="14" height="6.6" rx="1.6" fill="url(#pot)" stroke="#0B1030" stroke-width="1.3"/>
+      <rect x="6.2" y="2.4" width="15.6" height="2" rx="1" fill="#DDE2EC" stroke="#0B1030" stroke-width="1"/>
+      <rect x="21.5" y="4.8" width="6.2" height="1.9" rx=".9" fill="#5A3A22" stroke="#0B1030" stroke-width=".8"/>
+    </g>
+
+    <g id="ron-stand">
+      <use href="#ron-feet"/>
+      <path d="M5 21 L2 25 M23 21 L26 25" stroke="#5A3878" stroke-width="2.4" stroke-linecap="round"/>
+      <use href="#ron-body"/>
+      <circle cx="11.4" cy="15.6" r="2.3" fill="#fff" stroke="#0B1030" stroke-width=".9"/><circle cx="16.6" cy="15.6" r="2.3" fill="#fff" stroke="#0B1030" stroke-width=".9"/>
+      <circle cx="11.9" cy="16.2" r="1.1" fill="#0B1030"/><circle cx="16.1" cy="16.2" r="1.1" fill="#0B1030"/>
+      <path d="M7.8 12.4 L14 14.4 L20.2 12.4" fill="none" stroke="#1A0E26" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M11.6 21.4 Q14 19.8 16.4 21.4" fill="none" stroke="#0B1030" stroke-width="1.2" stroke-linecap="round"/>
+      <g transform="rotate(8 14 6)"><use href="#ron-pot"/></g>
+    </g>
+
+    <g id="ron-cheer">
+      <use href="#ron-feet"/>
+      <path d="M5 19 L2.5 12 M23 19 L25.5 12" stroke="#5A3878" stroke-width="2.4" stroke-linecap="round"/>
+      <use href="#ron-body"/>
+      <path d="M9.4 16.2 Q11.4 14.4 13.4 16.2 M14.6 16.2 Q16.6 14.4 18.6 16.2" fill="none" stroke="#0B1030" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M7.8 12.6 L14 14 L20.2 12.6" fill="none" stroke="#1A0E26" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M10.4 19.4 L17.6 19.4 Q17 23 14 23 Q11 23 10.4 19.4 Z" fill="#fff" stroke="#0B1030" stroke-width="1"/>
+      <path d="M12 19.4 V21.4 M14 19.4 V22 M16 19.4 V21.4" stroke="#0B1030" stroke-width=".6"/>
+      <g transform="rotate(-6 14 6) translate(0,-1)"><use href="#ron-pot"/></g>
+    </g>
+
+    <g id="ron-panic">
+      <use href="#ron-feet"/>
+      <path d="M5 19 L1 14.5 M23 19 L27 14.5" stroke="#5A3878" stroke-width="2.4" stroke-linecap="round"/>
+      <use href="#ron-body"/>
+      <circle cx="11.2" cy="16" r="2.7" fill="#fff" stroke="#0B1030" stroke-width=".9"/><circle cx="16.8" cy="16" r="2.7" fill="#fff" stroke="#0B1030" stroke-width=".9"/>
+      <circle cx="11.2" cy="16" r=".7" fill="#0B1030"/><circle cx="16.8" cy="16" r=".7" fill="#0B1030"/>
+      <path d="M7.8 12 Q14 8.6 20.2 12" fill="none" stroke="#1A0E26" stroke-width="2.4" stroke-linecap="round"/>
+      <ellipse cx="14" cy="21.4" rx="2.2" ry="2.6" fill="#3A1030" stroke="#0B1030" stroke-width="1"/>
+      <g transform="rotate(-25 14 6) translate(-2,-6)"><use href="#ron-pot"/></g>
+    </g>
+  </defs>
+</svg>
+
+<section>
+  <h2>Les Bricolos — ton équipe</h2>
+  <div class="row big">
+    <figure><svg viewBox="-1 -1 30 34"><use href="#bri-stand"/></svg><figcaption>Debout</figcaption></figure>
+    <figure><svg viewBox="-1 -1 30 34"><use href="#bri-cheer"/></svg><figcaption>Hourra</figcaption></figure>
+    <figure><svg viewBox="-1 -1 30 34"><use href="#bri-panic"/></svg><figcaption>Panique</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2>Les Ronchons — l'équipage ennemi</h2>
+  <div class="row big">
+    <figure><svg viewBox="-1 -1 30 34"><use href="#ron-stand"/></svg><figcaption>Debout (toujours vexé)</figcaption></figure>
+    <figure><svg viewBox="-1 -1 30 34"><use href="#ron-cheer"/></svg><figcaption>Moqueur</figcaption></figure>
+    <figure><svg viewBox="-1 -6 30 39"><use href="#ron-panic"/></svg><figcaption>Panique</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2>À la taille du jeu (agrandi ×2 pour l'écran)</h2>
+  <div class="ground">
+    <!-- mur 40×40 -->
+    <svg width="80" height="80" viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="4" fill="#B9C2D6" stroke="#0B1030" stroke-width="1.5"/><path d="M1 14 H39 M1 27 H39 M14 1 V14 M27 14 V27 M14 27 V39" stroke="#7C859A" stroke-width="1.2"/></svg>
+    <svg width="28" height="32" viewBox="0 0 28 32"><use href="#bri-stand"/></svg>
+    <svg width="28" height="32" viewBox="0 0 28 32"><use href="#bri-cheer"/></svg>
+    <span style="width:24px"></span>
+    <!-- catapulte 44×44 avec équipage -->
+    <svg width="88" height="88" viewBox="0 0 44 44"><rect x="10" y="9" width="28" height="26" rx="5" fill="#A46E3E" stroke="#0B1030" stroke-width="1.5"/><path d="M14 22 H34" stroke="#5A3A22" stroke-width="3"/><circle cx="34" cy="22" r="4" fill="#5A3A22"/></svg>
+    <svg width="28" height="32" viewBox="0 0 28 32"><use href="#ron-stand"/></svg>
+    <svg width="28" height="36" viewBox="0 -4 28 36"><use href="#ron-panic"/></svg>
+  </div>
+</section>
+</body>
+</html>
