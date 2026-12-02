@@ -11,8 +11,13 @@ targets:
     platform: iOS
     sources:
       - Bastions
+    # xcodegen réécrit ce fichier à chaque génération à partir de `properties` :
+    # les droits se déclarent ici, pas dans le fichier lui-même.
     entitlements:
       path: Bastions/Bastions.entitlements
+      properties:
+        com.apple.developer.game-center: true
+        com.apple.developer.ubiquity-kvstore-identifier: "$(TeamIdentifierPrefix)$(CFBundleIdentifier)"
     info:
       path: Bastions/Info.plist
       properties:
