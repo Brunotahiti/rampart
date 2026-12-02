@@ -73,19 +73,40 @@ les textes d'autorisation sont dans `project.yml`.
 | Élément | Emplacement | Format |
 | --- | --- | --- |
 | Captures iPhone 6,9" (FR) | `iPhone-6.9-pouces/` | 2868×1320, sans transparence |
-| Captures iPad 13" (FR) | `iPad-13-pouces/` | 2752×2064, sans transparence |
+| Captures iPad 13" (FR) | `iPad-13-pouces/` | 2064×2752 (portrait), sans transparence |
 | Captures iPhone 6,9" (EN) | `en/iPhone-6.9-pouces/` | 2868×1320, sans transparence |
 | Captures iPad 13" (EN) | `en/iPad-13-pouces/` | 2064×2752 (portrait), sans transparence |
 | Pages personnalisées (EN) | `en/pages-personnalisees/` | mêmes formats que les françaises |
-| Aperçu vidéo iPhone | `apercu-video/apercu-iphone-6.9.mp4` | 1920×886, 30 i/s, 27 s |
+| En-tête de la fiche | `en-tete/en-tete-3840x1646-fr.png` / `-en.png` | 3840×1646, avec le titre |
+| Résultats de recherche | `en-tete/recherche-1920x1280-fr.png` / `-en.png` (ou 3840×2560, plus flou) | 1920×1280, avec le titre |
+| Aperçu vidéo iPhone | `apercu-video/apercu-iphone-6.9.mp4` | 1920×886, 30 i/s, 29 s |
+| Aperçu vidéo iPhone (EN) | `apercu-video/apercu-iphone-6.9-en.mp4` | 1920×886, 30 i/s, 29 s |
 
 L'aperçu vidéo est une vraie séquence de jeu, pilotée par le mode démo. Sa piste audio est
 silencieuse : le simulateur n'enregistre pas le son. Les captures existent en français et en anglais :
 dans App Store Connect, ajoute la langue « Anglais » à la fiche et glisse-y le dossier `en/`.
-L'aperçu vidéo, lui, montre l'interface en français.
+L'aperçu vidéo existe lui aussi dans les deux langues.
+
+Langue du jeu : l'anglais est la langue par défaut (tout appareil qui n'est pas en français
+l'affiche en anglais). Les réglages du jeu permettent de forcer l'anglais ou le français ;
+le changement s'applique au lancement suivant.
 
 La vidéo `higgsfield/intro.mp4` est une cinématique générée : elle sert d'intro dans le jeu
 et de matériel promotionnel, pas d'aperçu App Store.
+
+La vidéo `higgsfield/fin.mp4` (8 s, générée elle aussi) est jouée quand le dernier niveau de
+la campagne est gagné, avant l'écran de résultat ; elle peut être passée.
+
+Les captures, les pages personnalisées, l'aperçu vidéo et les images du site ont été refaits
+le 1er décembre 2026, après le passage au « château contre château ».
+
+Les 20 visuels de la page principale (iPhone et iPad, français et anglais) associent une
+capture réelle du jeu à une illustration générée avec Higgsfield (modèle GPT Image 2.6) ; les
+illustrations sont dans `Marketing/higgsfield/visuels/`. Les pages personnalisées gardent
+l'illustration d'origine en fond.
+
+Les décors peints du jeu (`Bastions/Resources/decor-*.jpg`) ont été générés avec Higgsfield ;
+les originaux sont dans `Marketing/higgsfield/decors/`.
 
 ## 5. Textes de la fiche
 
@@ -94,22 +115,25 @@ et de matériel promotionnel, pas d'aperçu App Store.
 **Sous-titre (EN)** : Build, defend, repair
 
 **Description (FR)**
-Dans un archipel de citadelles flottantes, protège le cristal qui fait vivre ta forteresse.
-Pose tes remparts pièce par pièce, ferme l'enceinte, puis repousse catapultes, balistes,
-béliers et dirigeables à coups de canon — en tenant compte du vent. Entre deux vagues,
+Château contre château, dans un archipel de citadelles flottantes. Pose tes remparts pièce
+par pièce, ferme l'enceinte autour de ton cristal, puis bombarde le château d'en face :
+perce son rempart, frappe son donjon et rase-le avant que ses catapultes, balistes, béliers
+et dirigeables n'aient raison du tien — en tenant compte du vent. Entre deux vagues,
 répare tes murs et choisis une amélioration.
-• Campagne de 30 niveaux en trois actes, dont cinq combats contre les Colosses
+• Campagne de 30 niveaux en trois actes : chacun a son décor et son château ennemi
+• Cinq combats contre les Colosses, gardiens des donjons
 • Mode survie et défi du jour
 • Deux joueurs à proximité : duel, alliance ou citadelle commune
 • Six améliorations permanentes
 • Entièrement hors connexion, sans compte, sans publicité ni achat intégré
 
 **Description (EN)**
-In an archipelago of floating citadels, protect the crystal that keeps your fortress alive.
-Lay your ramparts piece by piece, close the walls, then drive back catapults, ballistas,
-rams and airships with cannon fire — and mind the wind. Between waves, repair your walls
-and pick an upgrade.
-• 30-level campaign in three acts, with five Colossus boss fights
+Castle against castle, in an archipelago of floating citadels. Lay your ramparts piece by
+piece, close the walls around your crystal, then shell the castle across the way: breach
+its walls, hit its keep and raze it before its catapults, ballistas, rams and airships
+bring yours down — and mind the wind. Between waves, repair your walls and pick an upgrade.
+• 30-level campaign in three acts: each has its own scenery and enemy castle
+• Five fights against the Colossi, guardians of the keeps
 • Survival mode and daily challenge
 • Two players nearby: duel, alliance or shared citadel
 • Six permanent upgrades

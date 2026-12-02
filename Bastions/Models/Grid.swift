@@ -38,14 +38,11 @@ enum Board {
     static let rows = 11
     /// Taille d'une case dans le repère du plateau SpriteKit.
     static let cellSize: CGFloat = 40
-    /// Dernière colonne constructible : au-delà s'étend le vide puis les îlots ennemis.
+    /// Dernière colonne constructible : au-delà s'étend le vide puis l'île du château ennemi.
     static let maxLandColumn = 12
 
-    /// Emplacements des engins de siège fixes, sur les îlots voisins.
-    static let enemySlots: [Cell] = [
-        Cell(16, 8), Cell(18, 5), Cell(16, 2), Cell(18, 9),
-        Cell(15, 5), Cell(18, 1), Cell(19, 7), Cell(19, 3)
-    ]
+    /// Nombre d'emplacements d'engins fixes autour du château ennemi.
+    static let slotCount = 8
 
     static func contains(_ cell: Cell) -> Bool {
         cell.c >= 0 && cell.c < cols && cell.r >= 0 && cell.r < rows

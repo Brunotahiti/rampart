@@ -89,6 +89,21 @@ enum Art {
         UIBezierPath(roundedRect: rect.insetBy(dx: 2, dy: 2), cornerRadius: 7).fill()
     }
 
+    static let disc = texture("disc", size: CGSize(width: 64, height: 64)) { _, rect in
+        UIColor.white.setFill()
+        UIBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+    }
+
+    static let streak = texture("streak", size: CGSize(width: 4, height: 24)) { _, rect in
+        UIColor.white.setFill()
+        UIBezierPath(roundedRect: rect, cornerRadius: 2).fill()
+    }
+
+    static let petal = texture("petal", size: CGSize(width: 12, height: 8)) { _, rect in
+        UIColor.white.setFill()
+        UIBezierPath(ovalIn: rect).fill()
+    }
+
     static func sky(_ theme: SkyTheme) -> SKTexture {
         texture("sky-\(theme.name)", size: CGSize(width: 8, height: 256)) { ctx, rect in
             fill(ctx, UIBezierPath(rect: rect), [theme.top, theme.mid, theme.bottom],
@@ -118,21 +133,26 @@ enum Art {
 
     static let islandMargin: CGFloat = 10
     static let islandDepth: CGFloat = 80
-    static var islandCanvas: CGSize {
-        CGSize(width: CGFloat(Board.maxLandColumn + 1) * Board.cellSize + islandMargin * 2,
+
+    static func islandCanvas(columns: Int) -> CGSize {
+        CGSize(width: CGFloat(columns) * Board.cellSize + islandMargin * 2,
                height: CGFloat(Board.rows) * Board.cellSize + islandMargin + islandDepth)
     }
 
     /// L'île entière est peinte en une seule texture : l'union des cases se remplit ainsi sans
     /// couture, ce que des formes SpriteKit superposées ne garantissent pas.
-    static func island(land: Set<Cell>, theme: SkyTheme, seed: UInt64) -> SKTexture {
-        texture("island-\(theme.name)-\(seed)-\(land.count)", size: islandCanvas) { ctx, _ in
+    /// `origin` : première colonne de l'île. `shade` : assombrit le sol (île ennemie).
+    static func island(land: Set<Cell>, theme: SkyTheme, seed: UInt64, origin: Int = 0,
+                       columns: Int = Board.maxLandColumn + 1, shade: CGFloat = 0) -> SKTexture {
+        let canvas = islandCanvas(columns: columns)
+        return texture("island-\(theme.key)-\(seed)-\(land.count)-\(origin)-\(shade)", size: canvas) { ctx, _ in
             let cs = Board.cellSize
             var rng = SeededRNG(seed: seed &+ 99)
             let top = UIBezierPath(), rim = UIBezierPath(), cliff = UIBezierPath(), rocks = UIBezierPath()
-            for cell in land.sorted(by: { ($0.c, $0.r) < ($1.c, $1.r) }) {
+            let cells = land.sorted(by: { ($0.c, $0.r) < ($1.c, $1.r) })
+            for cell in cells {
                 // Le contexte UIKit a l'axe y vers le bas : la rangée 0 est en bas de l'image.
-                let x = islandMargin + CGFloat(cell.c) * cs
+                let x = islandMargin + CGFloat(cell.c - origin) * cs
                 let y = islandMargin + CGFloat(Board.rows - 1 - cell.r) * cs
                 let rect = CGRect(x: x - 3, y: y - 3, width: cs + 6, height: cs + 6)
                 top.append(UIBezierPath(roundedRect: rect, cornerRadius: 11))
@@ -145,39 +165,123 @@ enum Art {
                                            (x + cs / 2 + CGFloat(rng.range(-8...8)), base + depth)], closed: true))
                 }
             }
-            let grass = UIColor(hex: theme.island), stone = UIColor(hex: theme.cliff)
+            let dusk = UIColor(hex: 0x2A1626)
+            let grass = UIColor(hex: theme.island).blended(with: dusk, shade)
+            let stone = UIColor(hex: theme.cliff).blended(with: dusk, shade)
             stone.blended(with: .black, 0.35).setFill()
             rocks.fill()
             stone.setFill()
             cliff.fill()
             grass.blended(with: .black, 0.3).setFill()
             rim.fill()
-            fill(ctx, top, [theme.island, theme.island], from: .zero, to: CGPoint(x: 0, y: 1))
+            grass.setFill()
+            top.fill()
             ctx.saveGState()
             top.addClip()
+            groundDetails(theme.ground, cells: cells, origin: origin, base: grass, rng: &rng)
             let sheen = [UIColor.white.withAlphaComponent(0.16).cgColor, UIColor.white.withAlphaComponent(0).cgColor] as CFArray
             if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: sheen, locations: nil) {
-                ctx.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: islandCanvas.height * 0.7), options: [])
+                ctx.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: canvas.height * 0.7), options: [])
             }
             ctx.restoreGState()
+        }
+    }
+
+    /// Détails du sol propres à chaque décor : touffes d'herbe, dunes, congères, cailloux, lave.
+    private static func groundDetails(_ ground: Ground, cells: [Cell], origin: Int, base: UIColor, rng: inout SeededRNG) {
+        let cs = Board.cellSize
+        for cell in cells {
+            let x = islandMargin + CGFloat(cell.c - origin) * cs
+            let y = islandMargin + CGFloat(Board.rows - 1 - cell.r) * cs
+            let px = x + CGFloat(rng.range(6...34)), py = y + CGFloat(rng.range(6...34))
+            let roll = rng.unit()
+            switch ground {
+            case .grass:
+                guard roll < 0.55 else { continue }
+                base.blended(with: roll < 0.3 ? .black : .white, 0.14).setFill()
+                UIBezierPath(ovalIn: CGRect(x: px - 7, y: py - 4, width: 14, height: 8)).fill()
+            case .sand:
+                guard roll < 0.6 else { continue }
+                let dune = UIBezierPath()
+                dune.move(to: CGPoint(x: px - 12, y: py))
+                dune.addQuadCurve(to: CGPoint(x: px + 12, y: py), controlPoint: CGPoint(x: px, y: py - 7))
+                base.blended(with: .white, 0.3).setStroke()
+                dune.lineWidth = 2
+                dune.lineCapStyle = .round
+                dune.stroke()
+            case .snow:
+                guard roll < 0.7 else { continue }
+                UIColor.white.withAlphaComponent(0.55).setFill()
+                UIBezierPath(ovalIn: CGRect(x: px - 11, y: py - 6, width: 22, height: 12)).fill()
+            case .rock:
+                guard roll < 0.6 else { continue }
+                base.blended(with: .black, 0.3).setFill()
+                UIBezierPath(ovalIn: CGRect(x: px - 4, y: py - 3, width: 8, height: 6)).fill()
+                base.blended(with: .white, 0.2).setFill()
+                UIBezierPath(ovalIn: CGRect(x: px + 5, y: py + 2, width: 5, height: 4)).fill()
+            case .lava:
+                guard roll < 0.5 else { continue }
+                let crack = polyline([(px - 10, py - 4), (px - 2, py + 2), (px + 4, py - 3), (px + 11, py + 5)])
+                stroke(crack, 0xFF7A2E, 3.2, alpha: 0.35)
+                stroke(crack, 0xFFD23F, 1.2, alpha: 0.9)
+            }
         }
     }
 
     // MARK: Forteresse du joueur
 
     /// `damage` : 0 intact, 1 fissuré, 2 près de céder. `tier` : niveau de renfort visible.
-    static func wall(damage: Int, tier: Int) -> SKTexture {
-        texture("wall-\(damage)-\(tier)", size: CGSize(width: 40, height: 40)) { ctx, rect in
-            let body = UIBezierPath(roundedRect: rect.insetBy(dx: 1.5, dy: 1.5), cornerRadius: 7)
-            let stone: [UInt32] = tier >= 2 ? [0xF4E3B0, 0xB58F3F] : tier == 1 ? [0xDCE6FA, 0x8492B4] : [0xC7CFE2, 0x6F7B96]
+    /// `style` : pierre du château du joueur pour ce niveau.
+    static func wall(damage: Int, tier: Int, style: Int = 0) -> SKTexture {
+        let look = CastleStyle.player[style % CastleStyle.player.count]
+        var stone = [look.light, look.dark]
+        if tier >= 2 {
+            stone = [0xF4E3B0, 0xB58F3F]
+        } else if tier == 1 {
+            stone = [0xFFFFFF, look.dark]
+        }
+        return block("wall-\(damage)-\(tier)-\(style % CastleStyle.player.count)", stone: stone,
+                     joint: look.trim, edge: tier >= 1 ? 0xF5B94A : look.trim, edgeWidth: tier >= 1 ? 2.2 : 1.5,
+                     damage: damage, spikes: nil)
+    }
+
+    /// Texture d'un mur : la case elle-même, plus la face avant qui dépasse en dessous.
+    static let wallCanvas = CGSize(width: 40, height: 48)
+    /// Point d'ancrage qui place le dessus du mur exactement sur sa case.
+    static let wallAnchor = CGPoint(x: 0.5, y: 28.0 / 48.0)
+
+    /// Mur du château ennemi : même taille, pierre du style ennemi et créneaux à sa couleur.
+    static func enemyWall(damage: Int, style: CastleStyle) -> SKTexture {
+        block("ewall-\(damage)-\(style.name)", stone: [style.light, style.dark], joint: style.trim,
+              edge: style.trim, edgeWidth: 2, damage: damage, spikes: style.banner)
+    }
+
+    private static func block(_ key: String, stone: [UInt32], joint: UInt32, edge: UInt32, edgeWidth: CGFloat,
+                              damage: Int, spikes: UInt32?) -> SKTexture {
+        texture(key, size: wallCanvas) { ctx, _ in
+            // Le mur a de l'épaisseur : sa face avant dépasse sous la case, plus sombre que le dessus.
+            let rect = CGRect(x: 0, y: 0, width: 40, height: 40)
+            let radius: CGFloat = spikes == nil ? 7 : 4
+            let front = UIBezierPath(roundedRect: CGRect(x: 1.5, y: 10, width: 37, height: 36.5), cornerRadius: radius)
+            UIColor(hex: stone.last ?? 0x6F7B96).blended(with: .black, 0.38).setFill()
+            front.fill()
+            stroke(front, edge, edgeWidth, alpha: 0.9)
+            let body = UIBezierPath(roundedRect: rect.insetBy(dx: 1.5, dy: 1.5), cornerRadius: radius)
             fill(ctx, body, stone, from: CGPoint(x: 0, y: 0), to: CGPoint(x: 0, y: 40))
 
             ctx.saveGState()
             body.addClip()
-            stroke(polyline([(2, 20), (38, 20)]), 0x2A3150, 1.5, alpha: 0.45)
-            stroke(polyline([(14, 2), (14, 20)]), 0x2A3150, 1.5, alpha: 0.45)
-            stroke(polyline([(26, 20), (26, 38)]), 0x2A3150, 1.5, alpha: 0.45)
+            stroke(polyline([(2, 20), (38, 20)]), joint, 1.5, alpha: 0.45)
+            stroke(polyline([(14, 2), (14, 20)]), joint, 1.5, alpha: 0.45)
+            stroke(polyline([(26, 20), (26, 38)]), joint, 1.5, alpha: 0.45)
             stroke(polyline([(4, 4.5), (36, 4.5)]), 0xFFFFFF, 2, alpha: 0.55)
+            if let spikes {
+                // Quatre merlons colorés : un mur ennemi se reconnaît même sans la couleur de la pierre.
+                UIColor(hex: spikes).setFill()
+                for corner in [CGPoint(x: 5, y: 5), CGPoint(x: 27, y: 5), CGPoint(x: 5, y: 27), CGPoint(x: 27, y: 27)] {
+                    UIBezierPath(roundedRect: CGRect(x: corner.x, y: corner.y, width: 8, height: 8), cornerRadius: 2).fill()
+                }
+            }
             if damage >= 1 {
                 stroke(polyline([(8, 5), (15, 15), (11, 24), (19, 35)]), 0x1B2145, 2.2, alpha: 0.85)
             }
@@ -191,7 +295,50 @@ enum Art {
             }
             ctx.restoreGState()
 
-            stroke(body, tier >= 1 ? 0xF5B94A : 0x2A3150, tier >= 1 ? 2.2 : 1.5)
+            stroke(body, edge, edgeWidth)
+        }
+    }
+
+    /// Donjon ennemi vu de dessus. Quatre silhouettes selon le style du château.
+    static func keep(_ style: CastleStyle) -> SKTexture {
+        texture("keep-\(style.name)", size: CGSize(width: 72, height: 72)) { ctx, rect in
+            let center = CGPoint(x: 36, y: 36)
+            func ngon(_ sides: Int, _ radius: CGFloat, turn: CGFloat = 0, inner: CGFloat? = nil) -> UIBezierPath {
+                var points: [(CGFloat, CGFloat)] = []
+                let count = inner == nil ? sides : sides * 2
+                for i in 0..<count {
+                    let angle = turn + 2 * .pi * CGFloat(i) / CGFloat(count)
+                    let r = (inner != nil && i % 2 == 1) ? inner! : radius
+                    points.append((center.x + cos(angle) * r, center.y + sin(angle) * r))
+                }
+                return polyline(points, closed: true)
+            }
+            let outline: UIBezierPath
+            switch style.keep {
+            case 1: outline = UIBezierPath(roundedRect: rect.insetBy(dx: 9, dy: 9), cornerRadius: 6)
+            case 2: outline = ngon(6, 31, turn: .pi / 6)
+            case 3: outline = ngon(8, 33, turn: .pi / 8, inner: 23)
+            default: outline = UIBezierPath(ovalIn: rect.insetBy(dx: 6, dy: 6))
+            }
+            fill(ctx, outline, [style.light, style.dark], from: CGPoint(x: 0, y: 4), to: CGPoint(x: 0, y: 68))
+            stroke(outline, style.trim, 2.5)
+            if style.keep == 1 {
+                for corner in [CGPoint(x: 12, y: 12), CGPoint(x: 60, y: 12), CGPoint(x: 12, y: 60), CGPoint(x: 60, y: 60)] {
+                    let turret = UIBezierPath(ovalIn: CGRect(x: corner.x - 9, y: corner.y - 9, width: 18, height: 18))
+                    fill(ctx, turret, [style.light, style.dark], from: CGPoint(x: 0, y: corner.y - 9), to: CGPoint(x: 0, y: corner.y + 9))
+                    stroke(turret, style.trim, 2)
+                }
+            }
+            // Chemin de ronde, toit et bannière.
+            stroke(UIBezierPath(ovalIn: rect.insetBy(dx: 17, dy: 17)), style.trim, 2, alpha: 0.6)
+            let roof = UIBezierPath(ovalIn: rect.insetBy(dx: 23, dy: 23))
+            fill(ctx, roof, [style.banner, style.trim], from: CGPoint(x: 0, y: 23), to: CGPoint(x: 0, y: 58))
+            stroke(roof, style.trim, 1.5)
+            stroke(polyline([(36, 36), (36, 18)]), 0xFFFFFF, 2)
+            UIColor(hex: style.banner).setFill()
+            let flag = polyline([(36, 18), (52, 23), (36, 28)], closed: true)
+            flag.fill()
+            stroke(flag, style.trim, 1.2)
         }
     }
 

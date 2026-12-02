@@ -10,7 +10,7 @@ enum BuildTool {
 }
 
 enum TutorialStep {
-    case rotate, place, finishBuild, selectCannon, aim, fire, freeFire, repair
+    case rotate, place, finishBuild, selectCannon, aim, fire, freeFire, castle, repair
 
     var text: String {
         switch self {
@@ -21,6 +21,7 @@ enum TutorialStep {
         case .aim: return L("Touche la catapulte ennemie : la courbe en pointillés montre où tombera ton tir.")
         case .fire: return L("Touche « FEU » pour tirer !")
         case .freeFire: return L("Continue : détruis la catapulte avant qu’elle n’ouvre une brèche.")
+        case .castle: return L("À présent, le château d’en face : perce son rempart, puis tire sur le donjon pour le raser.")
         case .repair: return L("Répare les murs fissurés avec le marteau et rebouche les brèches avec tes pièces.")
         }
     }
@@ -63,6 +64,7 @@ struct SharedState: Codable {
     var destroyed: Int
     var spawned: Int
     var wavesCleared: Int
+    var castle: CastleSave
 }
 
 private struct BuildSnapshot {
@@ -118,6 +120,11 @@ final class GameSession: ObservableObject {
     @Published var banner: PhaseBanner?
     @Published var enemiesRemaining = 0
     @Published var cannonStates: [CannonStatus] = []
+    // Château ennemi
+    @Published var keepHP = 0
+    @Published var keepMaxHP = 1
+    @Published var castleEnclosed = true
+    @Published var keepGuarded = false
     // Deux joueurs
     @Published var partnerCrystal = GameSession.crystalMaxHP
     @Published var supportCharges = 0
@@ -148,6 +155,27 @@ final class GameSession: ObservableObject {
     var enemiesDestroyed = 0
     var enemiesSpawned = 0
     var wavesCleared = 0
+
+    // Château ennemi : la scène le redessine quand `castleSerial` change.
+    var castle: EnemyCastle
+    var castleSerial = 0
+    var castleNumber = 0
+    var enemyWalls: [Cell: Int] = [:]
+    var enemyWallsVersion = 0
+    var keepTimer = 0.0
+    var castleFell = false
+    var castleHintShown = false
+    var castleRepairsLeft = 0
+    var castleRepairTimer = 0.0
+    var castleRepairAnnounced = false
+    /// Tirage du décor en survie, conservé pour reprendre la même partie.
+    let variant: UInt64
+
+    /// En campagne, on ne gagne qu'en rasant le château d'en face.
+    var razeToWin: Bool {
+        if case .campaign = mode { return true }
+        return false
+    }
 
     let tuning: Tuning
     var bossesDestroyed = 0
@@ -191,8 +219,11 @@ final class GameSession: ObservableObject {
     init(mode: GameMode, store: ProgressStore, saved: SavedGame? = nil) {
         self.mode = mode
         self.store = store
-        level = mode.level
+        let draw = saved?.variant ?? UInt64.random(in: 1...UInt64.max)
+        variant = draw
+        level = mode == .survival ? LevelCatalog.survivalRun(variant: draw) : mode.level
         land = level.island.landCells()
+        castle = EnemyCastle(spec: level.castleSpec(number: 0))
         upgrades = UpgradeLevels(permanent: store.data.upgrades, run: [:])
         // La difficulté choisie ne s'applique qu'en solo ; le défi du jour et les parties à deux
         // restent en normal pour que tout le monde joue la même chose.
@@ -217,6 +248,7 @@ final class GameSession: ObservableObject {
             restore(saved)
         } else {
             walls = level.initialWalls(hp: upgrades.wallMaxHP, land: land)
+            raiseCastle(number: 0)
             openingQueue = level.openingPieces
             if isTutorialRun { tutorial = .rotate }
             beginBuild(isRepair: false)
@@ -234,6 +266,11 @@ final class GameSession: ObservableObject {
         enemiesDestroyed = saved.enemiesDestroyed
         enemiesSpawned = saved.enemiesSpawned
         wavesCleared = saved.wavesCleared
+        if let state = saved.castle {
+            apply(state)
+        } else {
+            raiseCastle(number: 0)
+        }
         refreshUpgrades()
         if let live = saved.live, saved.phase != .finished {
             restoreExact(live, phase: saved.phase)
@@ -300,8 +337,101 @@ final class GameSession: ObservableObject {
             mode: mode, phase: phase, waveIndex: waveIndex, walls: walls,
             crystalHP: crystalHP, score: score, runUpgrades: runUpgrades,
             enemiesDestroyed: enemiesDestroyed, enemiesSpawned: enemiesSpawned, wavesCleared: wavesCleared,
-            live: live
+            live: live, castle: castleState, variant: variant
         )
+    }
+
+    // MARK: Château ennemi
+
+    var castleState: CastleSave {
+        CastleSave(spec: castle.spec, number: castleNumber, walls: enemyWalls,
+                   keepHP: keepHP, keepMax: keepMaxHP, keepTimer: keepTimer)
+    }
+
+    func apply(_ state: CastleSave) {
+        if state.spec != castle.spec || castleSerial == 0 {
+            castle = EnemyCastle(spec: state.spec)
+            castleSerial += 1
+        }
+        castleNumber = state.number
+        enemyWalls = state.walls
+        keepTimer = state.keepTimer
+        if keepMaxHP != state.keepMax { keepMaxHP = state.keepMax }
+        if keepHP != state.keepHP { keepHP = state.keepHP }
+        recomputeCastle()
+    }
+
+    /// Dresse le château numéro `number` : île, rempart intact et donjon à pleine résistance.
+    func raiseCastle(number: Int) {
+        castleNumber = number
+        castle = EnemyCastle(spec: level.castleSpec(number: number))
+        castleSerial += 1
+        enemyWalls = [:]
+        for cell in castle.walls { enemyWalls[cell] = level.castleWallHP }
+        keepMaxHP = level.keepHP + 8 * number
+        #if DEBUG
+        // `-debugKeep <n>` : résistance imposée, pour mesurer ce qu'un joueur inflige au donjon.
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-debugKeep"), arguments.indices.contains(index + 1),
+           let forced = Int(arguments[index + 1]) {
+            keepMaxHP = forced
+        }
+        #endif
+        keepHP = keepMaxHP
+        keepTimer = level.keepInterval / 2
+        castleFell = false
+        recomputeCastle()
+    }
+
+    func recomputeCastle() {
+        let closed = keepHP > 0 && GameSession.region(from: castle.keep, walls: enemyWalls, land: castle.land) != nil
+        if castleEnclosed != closed { castleEnclosed = closed }
+        enemyWallsVersion += 1
+    }
+
+    /// L'ennemi répare en même temps que le joueur : pendant la phase de réparation, il rebâtit
+    /// ses murs un par un, sous ses yeux — d'abord les brèches, puis les fissures.
+    @discardableResult
+    func repairOneCastleWall() -> Bool {
+        guard keepHP > 0, castleRepairsLeft > 0 else { return false }
+        let full = level.castleWallHP
+        guard let cell = castle.walls.first(where: { enemyWalls[$0] == nil })
+                ?? castle.walls.first(where: { (enemyWalls[$0] ?? full) < full }) else {
+            castleRepairsLeft = 0
+            return false
+        }
+        enemyWalls[cell] = full
+        castleRepairsLeft -= 1
+        events.append(.enemyWallRepaired(cell))
+        if !castleRepairAnnounced {
+            castleRepairAnnounced = true
+            events.append(.text(L("L’ennemi répare son rempart"), castle.keep.center + CGPoint(x: 0, y: 1.6), .bad))
+        }
+        recomputeCastle()
+        return true
+    }
+
+    /// Ce que l'ennemi n'a pas eu le temps de réparer l'est au début du siège : écourter sa
+    /// propre réparation ne prive pas l'adversaire de la sienne.
+    func repairCastle() {
+        while repairOneCastleWall() {}
+    }
+
+    /// Un Colosse en vie, ou encore attendu dans le niveau, rend le donjon intouchable.
+    var colossusGuards: Bool {
+        if enemies.contains(where: { $0.kind == .colossus }) { return true }
+        if pendingSpawns.contains(where: { $0.kind == .colossus }) { return true }
+        guard !level.endless, waveIndex < level.waves.count else { return false }
+        let later = phase == .siege ? waveIndex + 1 : waveIndex
+        guard later < level.waves.count else { return false }
+        return level.waves[later...].contains { $0.spawns.contains { $0.kind == .colossus } }
+    }
+
+    /// Point à viser pour abîmer le château : un mur tant que l'enceinte tient, puis le donjon.
+    func castleAimPoint() -> CGPoint? {
+        guard keepHP > 0, !keepGuarded else { return nil }
+        if castleEnclosed, let wall = castle.weakestWall(in: enemyWalls) { return wall.center }
+        return castle.keep.center
     }
 
     func refreshUpgrades() {
@@ -342,6 +472,13 @@ final class GameSession: ObservableObject {
         switch phase {
         case .build, .repair:
             if !tutorialHoldsBuild { timeRemaining -= dt }
+            if phase == .repair, castleRepairsLeft > 0 {
+                castleRepairTimer -= dt
+                if castleRepairTimer <= 0 {
+                    castleRepairTimer = 3
+                    repairOneCastleWall()
+                }
+            }
             publishSeconds()
             if timeRemaining <= 0 { finishBuilding() }
         case .siege:
@@ -397,6 +534,9 @@ final class GameSession: ObservableObject {
         canFire = false
         shieldActive = false
         if isRepair {
+            castleRepairsLeft = level.castleRepair
+            castleRepairTimer = 2.5
+            castleRepairAnnounced = false
             for i in cannons.indices { cannons[i].hp = Cannon.maxHP }
             if tutorial != nil { tutorial = .repair }
         }
@@ -537,6 +677,10 @@ final class GameSession: ObservableObject {
     /// Une zone est fermée si aucune case libre ne la relie au bord de l'île.
     /// La propagation se fait en 4 directions : deux murs en diagonale suffisent donc à fermer.
     func enclosedRegion(from start: Cell) -> Set<Cell>? {
+        GameSession.region(from: start, walls: walls, land: land)
+    }
+
+    static func region(from start: Cell, walls: [Cell: Int], land: Set<Cell>) -> Set<Cell>? {
         var seen: Set<Cell> = [start]
         var queue = [start]
         while let cell = queue.popLast() {
@@ -619,6 +763,8 @@ final class GameSession: ObservableObject {
     func finish(victory: Bool) {
         guard result == nil else { return }
         phase = .finished
+        // La partie est finie : plus aucune consigne du tutoriel ne doit rester à l'écran.
+        tutorial = nil
         waitingForPartner = false
         if mode.isMultiplayer && !mode.isShared && !victory && crystalHP <= 0 { net.send(.defeated) }
         projectiles = []
@@ -632,8 +778,9 @@ final class GameSession: ObservableObject {
         if victory {
             stars = 1
             if crystalHP >= 50 { stars = 2 }
-            let ratio = enemiesSpawned == 0 ? 1 : Double(enemiesDestroyed) / Double(enemiesSpawned)
-            if crystalHP >= 80 && ratio >= 0.75 { stars = 3 }
+            // Trois étoiles : cristal presque intact et château rasé sans assaut final.
+            let onTime = totalWaves.map { waveIndex < $0 } ?? true
+            if crystalHP >= 80 && onTime { stars = 3 }
         }
 
         var data = store.data
@@ -799,7 +946,7 @@ final class GameSession: ObservableObject {
             score: score, walls: walls, cannons: cannons, enemies: enemies, projectiles: projectiles,
             wind: wind, shieldTime: shieldTime, levels: upgrades.all, events: netEvents,
             pending: pendingSpawns.count, destroyed: enemiesDestroyed, spawned: enemiesSpawned,
-            wavesCleared: wavesCleared
+            wavesCleared: wavesCleared, castle: castleState
         )
         netEvents.removeAll()
         if let data = try? JSONEncoder().encode(state) { net.send(.snapshot(data)) }
@@ -820,6 +967,7 @@ final class GameSession: ObservableObject {
         enemiesDestroyed = state.destroyed
         enemiesSpawned = state.spawned
         wavesCleared = state.wavesCleared
+        apply(state.castle)
         if waveIndex != state.waveIndex { waveIndex = state.waveIndex }
         if crystalHP != state.crystalHP { crystalHP = state.crystalHP }
         if score != state.score { score = state.score }
@@ -856,7 +1004,7 @@ final class GameSession: ObservableObject {
         case .siege:
             selectedCannon = cannons.first(where: { $0.isUsable })?.id
             audio.setTheme(.siege)
-            showBanner(L("Siège"), L("Défends le cristal !"))
+            showBanner(L("Siège"), L("Défends ton cristal, rase le château !"))
         default:
             audio.setTheme(.calm)
         }
@@ -890,7 +1038,10 @@ final class GameSession: ObservableObject {
         case .explosion: audio.play(.impact, volume: 0.5)
         case .enemyDestroyed: audio.play(.enemyDown)
         case .crystalHit: audio.play(.crystalHit)
-        case .shieldHit: audio.play(.shield)
+        case .shieldHit, .keepShield: audio.play(.shield)
+        case .enemyWallHit, .keepHit: audio.play(.impact, volume: 0.8)
+        case .enemyWallDestroyed: audio.play(.wallBreak)
+        case .keepDestroyed: audio.play(.enemyDown)
         default: break
         }
     }

@@ -172,6 +172,11 @@ struct ResultOverlay: View {
             return Quips.pick([L("Ton adversaire est tombé."), L("Ton adversaire est tombé. Sans rancune !"),
                                L("Ton adversaire est tombé. Il s’en remettra.")], seed: quip)
         }
+        if session.razeToWin, result.victory {
+            return Quips.pick([L("Le château ennemi est rasé."),
+                               L("Le château ennemi est rasé. Les Ronchons cherchent un nouveau logement."),
+                               L("Le château ennemi est rasé. Il ne reste que la casserole du chef.")], seed: quip)
+        }
         if result.victory {
             return Quips.pick([L("Le cristal est sauvé."), L("Les Ronchons rentrent chez leur maman."),
                                L("Cristal sauvé. Les Bricolos réclament une prime."),

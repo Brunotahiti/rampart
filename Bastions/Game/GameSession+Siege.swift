@@ -33,6 +33,14 @@ extension GameSession {
         target = nil
         hasTarget = false
         audio.setTheme(.siege)
+        castleHintShown = false
+        if keepHP <= 0 {
+            // Le château précédent est tombé : un autre prend sa place, différent du premier.
+            raiseCastle(number: castleNumber + 1)
+            events.append(.text(L("Un nouveau château approche !"), castle.keep.center + CGPoint(x: 0, y: 1.6), .bad))
+        } else if waveIndex > 0 {
+            repairCastle()
+        }
 
         if tutorial == .rotate || tutorial == .place || tutorial == .finishBuild {
             tutorial = .selectCannon
@@ -46,10 +54,13 @@ extension GameSession {
         let strength = level.wind * rng.range(0.7...1.0)
         windBase = CGVector(dx: cos(direction) * strength, dy: sin(direction) * strength)
 
-        if let total = totalWaves {
-            showBanner(L("Siège — vague %lld/%lld", waveIndex + 1, total), L("Défends le cristal !"))
+        let motto = L("Défends ton cristal, rase le château !")
+        if let total = totalWaves, waveIndex >= total {
+            showBanner(L("Assaut final"), L("Le château tient encore : rase-le !"))
+        } else if let total = totalWaves {
+            showBanner(L("Siège — vague %lld/%lld", waveIndex + 1, total), motto)
         } else {
-            showBanner(L("Siège — vague %lld", waveIndex + 1), L("Défends le cristal !"))
+            showBanner(L("Siège — vague %lld", waveIndex + 1), motto)
         }
         saveSnapshot()
         spawnDue()
@@ -66,7 +77,7 @@ extension GameSession {
         wavesCleared += 1
         waveIndex += 1
         events.append(.text(Quips.waveCleared, level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
-        if let total = totalWaves, waveIndex >= total {
+        if let total = totalWaves, waveIndex >= total, !(razeToWin && keepHP > 0) {
             if case .alliance = mode {
                 // La victoire est commune : il faut que l'allié ait lui aussi tenu.
                 net.send(.cleared)
@@ -99,18 +110,40 @@ extension GameSession {
                 spawnAttack(incomingAttacks.removeFirst())
             }
             updateEnemies(dt)
+            if keepHP > 0, enemies.isEmpty, pendingSpawns.isEmpty {
+                // Sans engin pour le défendre, le donjon tire lui-même : le joueur qui le
+                // bombarde n'est jamais tout à fait tranquille.
+                keepTimer -= dt
+                if keepTimer <= 0 {
+                    fireCatapult(from: castle.keep.center)
+                    keepTimer = level.keepInterval * tuning.enemyPace * rng.range(0.9...1.15)
+                }
+            }
         }
         updateProjectiles(dt)
+        if tutorial == .freeFire, enemies.isEmpty, pendingSpawns.isEmpty { tutorial = .castle }
         publishSiege()
         publishSeconds()
 
+        if castleFell {
+            castleFell = false
+            if razeToWin {
+                finish(victory: true)
+            } else {
+                finishSiege()
+            }
+            return
+        }
         if crystalHP <= 0 {
             finish(victory: false)
             return
         }
         let enemyShotsInFlight = projectiles.contains { !$0.kind.isPlayer }
         let cleared = pendingSpawns.isEmpty && enemies.isEmpty && !enemyShotsInFlight
-        if timeRemaining <= 0 || cleared {
+        // Tant que le château tient, le siège dure jusqu'au bout du temps : une fois les engins
+        // détruits, le joueur a le champ libre pour le bombarder.
+        let nothingLeftToDo = keepHP <= 0 || keepGuarded
+        if timeRemaining <= 0 || (cleared && nothingLeftToDo) {
             finishSiege()
         }
     }
@@ -120,6 +153,8 @@ extension GameSession {
         if remaining != enemiesRemaining { enemiesRemaining = remaining }
         let shield = shieldTime > 0
         if shield != shieldActive { shieldActive = shield }
+        let guarded = keepHP > 0 && (isReplica ? enemies.contains { $0.kind == .colossus } : colossusGuards)
+        if guarded != keepGuarded { keepGuarded = guarded }
         publishCannons()
         var fireable = false
         if let id = selectedCannon, let cannon = cannons.first(where: { $0.id == id }) {
@@ -274,7 +309,7 @@ extension GameSession {
         var slot = rng.int(3)
         if kind.isStationary {
             let taken = Set(enemies.filter { $0.kind.isStationary }.map { Cell.containing($0.pos) })
-            let free = Board.enemySlots.indices.filter { !taken.contains(Board.enemySlots[$0]) }
+            let free = castle.slots.indices.filter { !taken.contains(castle.slots[$0]) }
             if free.isEmpty {
                 kind = .ram
             } else {
@@ -282,7 +317,7 @@ extension GameSession {
             }
         }
         spawn(SpawnSpec(kind: kind, slot: slot, delay: 0, armored: false))
-        events.append(.text(L("Renfort ennemi !"), CGPoint(x: Double(Board.cols) - 3, y: Double(Board.rows) - 1), .bad))
+        events.append(.text(L("Renfort ennemi !"), castle.keep.center + CGPoint(x: 0, y: 2.2), .bad))
     }
 
     private func spawn(_ spec: SpawnSpec) {
@@ -290,17 +325,22 @@ extension GameSession {
         // les derniers niveaux ingagnables).
         let hp = spec.armored ? spec.kind.baseHP * 3 / 2 : spec.kind.baseHP
         let laneY = [2.5, 5.5, 8.5][spec.slot % 3]
+        let sallyX = Double(EnemyCastle.firstColumn) - 0.2
         var enemy = Enemy(id: nextID, kind: spec.kind, armored: spec.armored, hp: hp, maxHP: hp, pos: .zero)
         nextID += 1
         switch spec.kind {
         case .catapult, .ballista, .colossus:
-            enemy.pos = Board.enemySlots[spec.slot % Board.enemySlots.count].center
+            enemy.pos = castle.slots[spec.slot % castle.slots.count].center
             enemy.timer = (spec.kind == .ballista ? 2.0 : 2.5) + rng.range(0...2)
             enemy.attackTimer = 9
         case .sapper:
-            enemy.pos = CGPoint(x: Double(Board.cols) - 0.4, y: laneY)
+            // Sapeurs et béliers sortent au pied du château, puis chargent après un temps d'arrêt
+            // (celui qu'il leur fallait autrefois pour traverser le vide).
+            enemy.pos = CGPoint(x: sallyX, y: laneY)
+            enemy.hold = (Double(Board.cols) - 0.4 - sallyX) / 1.7
         case .ram:
-            enemy.pos = CGPoint(x: Double(Board.cols) - 0.4, y: laneY)
+            enemy.pos = CGPoint(x: sallyX, y: laneY)
+            enemy.hold = (Double(Board.cols) - 0.4 - sallyX) / 0.9
             enemy.attackTimer = 0.6
         case .airship:
             enemy.pos = CGPoint(x: Double(Board.cols) - 0.3, y: laneY)
@@ -359,6 +399,10 @@ extension GameSession {
 
     /// Le sapeur court vers le rempart et s'y fait sauter : il détruit le mur visé et ses voisins.
     private func updateSapper(_ enemy: inout Enemy, _ dt: Double) {
+        if let hold = enemy.hold, hold > 0 {
+            enemy.hold = hold - dt
+            return
+        }
         enemy.timer -= dt
         if enemy.timer <= 0 || enemy.path.isEmpty {
             enemy.path = ramPath(from: Cell.containing(enemy.pos))
@@ -396,7 +440,7 @@ extension GameSession {
         return ring.isEmpty ? all : ring
     }
 
-    private func fireCatapult(from: CGPoint) {
+    func fireCatapult(from: CGPoint) {
         let candidates = targetableWalls()
         var aim = level.crystal.center
         // Une brèche ouverte est exploitée : la catapulte vise alors souvent le cristal lui-même.
@@ -425,6 +469,10 @@ extension GameSession {
     }
 
     private func updateRam(_ enemy: inout Enemy, _ dt: Double) {
+        if let hold = enemy.hold, hold > 0 {
+            enemy.hold = hold - dt
+            return
+        }
         enemy.timer -= dt
         if enemy.timer <= 0 || enemy.path.isEmpty {
             enemy.path = ramPath(from: Cell.containing(enemy.pos))
@@ -576,6 +624,7 @@ extension GameSession {
                 audio.play(.enemyDown)
                 Haptics.heavy()
             }
+            if strikeCastle(p, blast: blast) { hit = true }
             events.append(.explosion(p.to, hit ? .playerHit : .playerMiss))
             if dead.isEmpty { audio.play(.impact, volume: hit ? 0.9 : 0.4) }
             return
@@ -604,6 +653,61 @@ extension GameSession {
             events.append(.explosion(p.to, .dust))
             audio.play(.impact, volume: 0.3)
         }
+    }
+
+    /// Obus du joueur sur le château ennemi : le mur touché encaisse, et le donjon aussi s'il
+    /// est à portée du souffle — à condition que son enceinte soit percée.
+    private func strikeCastle(_ p: Projectile, blast: Double) -> Bool {
+        guard keepHP > 0 else { return false }
+        var hit = false
+        let cell = Cell.containing(p.to)
+        if let hp = enemyWalls[cell] {
+            hit = true
+            if hp - p.damage <= 0 {
+                enemyWalls[cell] = nil
+                events.append(.enemyWallDestroyed(cell))
+                audio.play(.wallBreak)
+                score += 20
+                let wasClosed = castleEnclosed
+                recomputeCastle()
+                if wasClosed && !castleEnclosed {
+                    events.append(.text(L("Brèche ennemie !"), cell.center + CGPoint(x: 0, y: 0.8), .good))
+                    Haptics.success()
+                }
+            } else {
+                enemyWalls[cell] = hp - p.damage
+                enemyWallsVersion += 1
+                events.append(.enemyWallHit(cell))
+            }
+        }
+        guard Double(p.to.distance(to: castle.keep.center)) <= blast + 0.6 else { return hit }
+        if colossusGuards || castleEnclosed {
+            events.append(.keepShield)
+            audio.play(.shield)
+            if !castleHintShown {
+                castleHintShown = true
+                let hint = colossusGuards ? L("Le Colosse protège le donjon") : L("Perce d’abord le rempart !")
+                events.append(.text(hint, castle.keep.center + CGPoint(x: 0, y: 1.6), .neutral))
+            }
+            return hit
+        }
+        keepHP = max(0, keepHP - p.damage)
+        events.append(.keepHit)
+        if keepHP <= 0 { razeCastle() }
+        return true
+    }
+
+    private func razeCastle() {
+        let bonus = 500 + 100 * castleNumber
+        score += bonus
+        for cell in enemyWalls.keys { events.append(.enemyWallDestroyed(cell)) }
+        enemyWalls = [:]
+        events.append(.keepDestroyed)
+        events.append(.text(L("Château rasé +%lld", bonus), castle.keep.center + CGPoint(x: 0, y: 1.6), .good))
+        audio.play(.enemyDown)
+        Haptics.heavy()
+        recomputeCastle()
+        castleFell = true
     }
 
     func damageWall(_ cell: Cell, _ amount: Int) {

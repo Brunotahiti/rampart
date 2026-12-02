@@ -6,6 +6,8 @@ struct SettingsControls: View {
     var compact = false
     @Environment(\.isNarrow) private var narrow
     @EnvironmentObject private var store: ProgressStore
+    @State private var language = GameLanguage.current
+    @State private var languageChanged = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -34,6 +36,29 @@ struct SettingsControls: View {
                 .pickerStyle(.segmented)
             }
             .frame(minHeight: 44)
+            HStack(spacing: 12) {
+                Label("Langue", systemImage: "globe")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: narrow ? 138 : 170, alignment: .leading)
+                Picker("Langue", selection: $language) {
+                    Text("Auto").tag("")
+                    Text(verbatim: "English").tag("en")
+                    Text(verbatim: "Français").tag("fr")
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: language) { _, choice in
+                    GameLanguage.set(choice)
+                    languageChanged = true
+                }
+            }
+            .frame(minHeight: 44)
+            if languageChanged {
+                Text("La langue changera au prochain lancement du jeu.")
+                    .font(.rounded(13, .medium))
+                    .foregroundStyle(Palette.gold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Toggle(isOn: Binding(
                 get: { store.data.settings.largeUI ?? false },
                 set: { store.data.settings.largeUI = $0 }
@@ -138,6 +163,8 @@ struct HelpContent: View {
          "Touche une case pour poser la pièce active. « Pivoter » la tourne, « Annuler » reprend le dernier coup. Le cristal doit être entouré d’une enceinte fermée."),
         ("scope", Palette.turquoise, "Siège",
          "Touche un canon, puis une cible : la courbe en pointillés montre où tombera l’obus, vent compris. Touche « FEU » pour tirer."),
+        ("building.columns.fill", Palette.coral, "Château ennemi",
+         "En face, un château ennemi tire sur le tien et déploie ses engins. Perce son rempart au canon, puis frappe le donjon : en campagne, le niveau est gagné quand le château est rasé. Pendant que tu répares, l’ennemi répare aussi et rebouche ses brèches. Un Colosse en vie rend le donjon intouchable."),
         ("lock.open.fill", Palette.turquoise, "Canons avancés",
          "Un canon situé hors du rempart ne tire que s’il est entouré de murs au début du siège. Bâtis une annexe autour de lui pour gagner de la puissance de feu."),
         ("wind", Palette.gold, "Vent",
@@ -150,6 +177,8 @@ struct HelpContent: View {
          "Le sapeur court se faire sauter contre ton rempart : abats-le avant. Le Colosse, forteresse volante, tire par salves et largue des béliers."),
         ("gamecontroller.fill", Palette.mist, "Manette et clavier",
          "Stick ou flèches pour le curseur, A ou Espace pour valider, X ou R pour pivoter, B ou Z pour annuler, R1 ou Tab pour changer de canon."),
+        ("rectangle.split.1x2.fill", Palette.mist, "iPhone pliable",
+         "Ouvert et tenu à la verticale, il affiche le plateau sur l’écran du haut et, sur celui du bas, les commandes et un poste d’observation : vent, engins en vue, vague à venir."),
         ("diamond.fill", Palette.turquoise, "Défaite",
          "Une brèche expose le cristal aux tirs. S’il tombe à zéro, la citadelle est perdue.")
     ]

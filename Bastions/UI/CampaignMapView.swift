@@ -6,6 +6,7 @@ struct CampaignMapView: View {
     @State private var selected = 0
     @Environment(\.isNarrow) private var narrow
     @Environment(\.isPortrait) private var portrait
+    @ObservedObject private var hinge = HingeMonitor.shared
 
     private let spacing: CGFloat = 150
     private let sidePadding: CGFloat = 24
@@ -17,6 +18,9 @@ struct CampaignMapView: View {
     var body: some View {
         ZStack {
             SkyBackground()
+            GeometryReader { screen in
+            // Appareil déplié : la fiche du niveau occupe l'écran du bas, la carte celui du haut.
+            let lower = (screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom) / 2 - screen.safeAreaInsets.bottom
             VStack(spacing: 10) {
                 ScreenHeader(title: L("Campagne"), trailing: L("%lld étoiles", store.totalStars),
                              trailingIcon: "star.fill", trailingTint: Palette.gold) { router.go(.menu) }
@@ -60,10 +64,12 @@ struct CampaignMapView: View {
                     LevelCard(index: selected)
                         .frame(width: portrait ? nil : (narrow ? 230 : 270))
                         .frame(maxWidth: portrait ? .infinity : nil)
+                        .frame(height: hinge.isOpen && portrait ? max(200, lower - 19) : nil)
                 }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
+            }
         }
         .onAppear { selected = store.nextCampaignIndex }
     }
@@ -142,6 +148,9 @@ private struct LevelCard: View {
                 .font(.rounded(13, .semibold)).foregroundStyle(Palette.gold)
             Label(L("Décor : %@", L(level.theme.name)), systemImage: "cloud.sun.fill")
                 .font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.7))
+            Label(L("À raser : %@", L(CastleStyle.enemy[level.castleStyle % CastleStyle.enemy.count].name)),
+                  systemImage: "building.columns.fill")
+                .font(.rounded(13, .semibold)).foregroundStyle(Palette.coral)
             Label(L("%lld vagues · record %lld", level.waves.count, store.data.bestScores[index] ?? 0), systemImage: "trophy.fill")
                 .font(.rounded(13, .semibold)).foregroundStyle(.white.opacity(0.7))
             Spacer(minLength: 0)

@@ -171,6 +171,21 @@ final class Gags {
         orphans = []
     }
 
+    /// Le donjon ennemi tombe : sa garnison de Ronchons détale, drapeau blanc au vent.
+    private func castleFlee() {
+        guard scene.keepNode.parent != nil else { return }
+        let keep = layer.convert(.zero, from: scene.keepNode)
+        say(.ronchonScream)
+        for i in 0..<(reduceEffects ? 2 : 4) {
+            guard let node = spawn(.ronchon, at: keep + CGPoint(x: CGFloat(i - 1) * 12, y: 0), pose: .panic) else { break }
+            let landing = keep + CGPoint(x: CGFloat.random(in: -50...50), y: CGFloat.random(in: -40...30))
+            node.eject(to: landing, height: 50, spin: !reduceEffects && Bool.random()) { [weak self, weak node] in
+                guard let self, let node else { return }
+                node.runAway(to: self.exit(from: node.position), duration: 1.6, pose: .flag)
+            }
+        }
+    }
+
     private func nearestEnemy(to p: CGPoint, within distance: CGFloat, where match: (EnemyNode) -> Bool = { _ in true }) -> EnemyNode? {
         scene.enemyNodes.values
             .filter { match($0) && hypot($0.position.x - p.x, $0.position.y - p.y) <= distance }
@@ -326,6 +341,8 @@ final class Gags {
             eject(claimOrphans(near: at, within: cs * 1.5), from: at)
         case .enemiesRetreat:
             retreat()
+        case .keepDestroyed:
+            castleFlee()
         case .explosion(let p, .playerMiss):
             if let enemy = nearestEnemy(to: scene.point(p), within: cs * 2), enemy.crewTaunt() {
                 say(.ronchonLaugh, cooldown: 1)

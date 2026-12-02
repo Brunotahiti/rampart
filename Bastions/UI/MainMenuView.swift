@@ -14,7 +14,9 @@ struct MainMenuView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let large = geo.size.height > 640 && !portrait
+            // Grande mise en page : il faut la hauteur ET la largeur (un iPhone pliable ouvert
+            // à l'horizontale est haut mais pas assez large : le menu débordait à droite).
+            let large = geo.size.height > 640 && geo.size.width >= 1000 && !portrait
             ZStack {
                 SkyBackground()
                 AdaptiveStack(spacing: portrait ? 30 : (large ? 60 : (geo.size.width < 760 ? 12 : 28))) {
@@ -54,6 +56,7 @@ struct MainMenuView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
+                    .layoutPriority(-1)
 
                     VStack(spacing: 10) {
                         Button {

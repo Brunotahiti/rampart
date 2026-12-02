@@ -35,4 +35,4 @@ Promotional text (EN)
 ## Limites
 
 - Les captures anglaises sont dans `../en/pages-personnalisees/`, mêmes noms de fichiers.
-- Les captures iPad sont en portrait, celles de la page par défaut en paysage.
+- Toutes les captures iPad sont en portrait, y compris celles de la page par défaut.

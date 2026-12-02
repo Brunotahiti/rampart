@@ -18,10 +18,10 @@ enum LevelCatalog {
         WaveDefinition(duration: duration, spawns: spawns)
     }
 
-    static let campaign: [LevelDefinition] = [
+    private static let scenarios: [LevelDefinition] = [
         LevelDefinition(
             name: L("Premier rempart"),
-            objective: L("Ferme l’enceinte et repousse 2 vagues."),
+            objective: L("Ferme l’enceinte, puis rase le château d’en face."),
             lesson: L("Construction et tir"),
             difficulty: 1, theme: SkyTheme.all[1],
             gapCells: [Cell(9, 5), Cell(9, 4)], cannons: twoCannons,
@@ -34,7 +34,7 @@ enum LevelCatalog {
         ),
         LevelDefinition(
             name: L("Les maçons du ciel"),
-            objective: L("Répare tes murs entre 3 vagues de catapultes."),
+            objective: L("Répare tes murs entre les vagues et rase le château."),
             lesson: L("Réparation"),
             difficulty: 1, theme: SkyTheme.all[0],
             gaps: 2, cannons: twoCannons,
@@ -48,7 +48,7 @@ enum LevelCatalog {
         ),
         LevelDefinition(
             name: L("Vent d’est"),
-            objective: L("Compense le vent pour abattre 3 vagues."),
+            objective: L("Compense le vent pour frapper le donjon ennemi."),
             lesson: L("Vent"),
             difficulty: 2, theme: SkyTheme.all[5],
             gaps: 2, cannons: twoCannons,
@@ -62,7 +62,7 @@ enum LevelCatalog {
         ),
         LevelDefinition(
             name: L("L’œil de la baliste"),
-            objective: L("Protège tes canons des balistes pendant 3 vagues."),
+            objective: L("Protège tes canons des balistes et rase le château."),
             lesson: L("Balistes"),
             difficulty: 2, theme: SkyTheme.all[2],
             gaps: 2, cannons: threeCannons, outposts: [Cell(11, 5)],
@@ -104,7 +104,7 @@ enum LevelCatalog {
         ),
         LevelDefinition(
             name: L("Rafales"),
-            objective: L("Tiens 3 vagues malgré des vents violents."),
+            objective: L("Rase le château malgré des vents violents."),
             lesson: L("Vent fort"),
             difficulty: 3, theme: SkyTheme.all[4], island: crescent,
             gaps: 3, cannons: threeCannons, outposts: [Cell(6, 1)],
@@ -146,7 +146,7 @@ enum LevelCatalog {
         ),
         LevelDefinition(
             name: L("Le gouffre"),
-            objective: L("Bâtis autour des failles et tiens 3 vagues."),
+            objective: L("Bâtis autour des failles et rase le château."),
             lesson: L("Terrain accidenté"),
             difficulty: 4, theme: SkyTheme.all[1], island: chasm,
             gaps: 3, cannons: threeCannons, outposts: [Cell(1, 4)],
@@ -160,7 +160,7 @@ enum LevelCatalog {
         ),
         LevelDefinition(
             name: L("Nuit des mille feux"),
-            objective: L("Survis à 4 vagues dans l’obscurité."),
+            objective: L("Rase le château au cœur de la nuit."),
             lesson: L("Assaut prolongé"),
             difficulty: 5, theme: SkyTheme.all[3], island: crescent,
             gaps: 3, cannons: threeCannons, outposts: [Cell(6, 9), Cell(6, 1)],
@@ -219,7 +219,7 @@ enum LevelCatalog {
         ),
         LevelDefinition(
             name: L("Le Colosse"),
-            objective: L("Détruis la forteresse volante ennemie."),
+            objective: L("Abats le Colosse, puis rase le château qu’il protège."),
             lesson: L("Colosse"),
             difficulty: 5, theme: SkyTheme.all[2],
             gaps: 3, cannons: threeCannons, outposts: [Cell(11, 5), Cell(6, 9)],
@@ -247,7 +247,7 @@ enum LevelCatalog {
         ),
         LevelDefinition(
             name: L("Dernier éclat"),
-            objective: L("Tiens 4 vagues avec une réserve presque vide."),
+            objective: L("Rase le château avec une réserve presque vide."),
             lesson: L("Pénurie"),
             difficulty: 5, theme: SkyTheme.all[3], island: chasm,
             gaps: 3, cannons: threeCannons, outposts: [Cell(1, 4)],
@@ -457,15 +457,95 @@ enum LevelCatalog {
         )
     ]
 
-    static let survival = LevelDefinition(
-        name: L("Survie"),
-        objective: L("Tiens le plus de vagues possible."),
-        lesson: L("Vagues sans fin"),
-        difficulty: 4, theme: SkyTheme.all[3],
-        gaps: 2, cannons: threeCannons, outposts: [Cell(11, 5), Cell(6, 9)],
-        pieceTier: 2, reserve: 6, wind: 0.5,
-        endless: true, seed: 0x5EED
-    )
+    // MARK: Décors et châteaux
+
+    /// Décor de chaque niveau : aucune combinaison palette / météo / astre n'est reprise.
+    private static let environments: [SkyTheme] = {
+        let t = SkyTheme.all
+        return [
+            t[1], t[0], t[10], t[2], t[9], t[3],
+            t[4], t[12], t[5], t[13], t[3].variant(.embers, .moon), t[0].variant(.fireflies, .sun),
+            t[14], t[5].variant(.snow, .moon), t[8], t[4].variant(.rain, .moon), t[2].variant(.embers, .sun), t[6],
+            t[7].variant(.clear, .sun), t[12].variant(.clear, .sun), t[9].variant(.ash, .sun), t[6].variant(.clear, .sun),
+            t[13].variant(.rain, .none), t[8].variant(.embers, .eclipse),
+            t[10].variant(.fireflies, .moon), t[14].variant(.rain, .none), t[7], t[11].variant(.ash, .none),
+            t[11], t[2].variant(.ash, .eclipse)
+        ]
+    }()
+
+    /// La double enceinte est réservée aux niveaux qui laissent le temps de la percer.
+    private static let plans: [CastlePlan] = [
+        .square, .tall, .diamond, .wide, .octagon, .bastions,
+        .great, .double, .diamond, .wide, .octagon, .great,
+        .tall, .bastions, .square, .great, .double, .bastions,
+        .wide, .diamond, .octagon, .diamond, .great, .tall,
+        .octagon, .wide, .square, .double, .tall, .double
+    ]
+
+    /// Résistance du donjon de chaque niveau, réglée par simulation.
+    private static let keeps: [Int] = [
+        24, 32, 34, 34, 38, 36,
+        44, 24, 40, 22, 34, 10,
+        44, 20, 10, 30, 30, 16,
+        40, 16, 32, 16, 20, 16,
+        30, 30, 10, 30, 16, 10
+    ]
+
+    /// Chaque niveau reçoit son décor, son château ennemi et la pierre de son propre château.
+    private static func dress(_ level: LevelDefinition, _ index: Int) -> LevelDefinition {
+        var out = level
+        out.theme = environments[index % environments.count]
+        out.castlePlan = plans[index % plans.count]
+        out.castleStyle = (index * 3) % CastleStyle.enemy.count
+        // Devant un Colosse, le donjon reste au centre pour lui laisser la place.
+        let hasBoss = level.waves.contains { $0.spawns.contains { $0.kind == .colossus } }
+        out.castleRow = hasBoss ? 5 : 4 + (index * 2) % 3
+        out.keepHP = keeps[index % keeps.count]
+        out.castleWallHP = level.difficulty <= 3 ? 2 : 3
+        out.castleRepair = level.difficulty <= 3 ? 1 : 2
+        out.keepInterval = [10, 10, 9, 8, 7, 6][min(level.difficulty, 5)]
+        out.playerStyle = (index * 5) % CastleStyle.player.count
+        out.towers = index % 3 == 2 && !level.bare
+        return out
+    }
+
+    static let campaign: [LevelDefinition] = scenarios.enumerated().map { dress($0.element, $0.offset) }
+
+    /// Décor, île et châteaux tirés d'une graine : survie, défi du jour et parties à deux.
+    private static func randomized(_ level: LevelDefinition, seed: UInt64, island: Bool) -> LevelDefinition {
+        var rng = SeededRNG(seed: seed &* 31 &+ 7)
+        var out = level
+        let weathers: [Weather] = [.clear, .rain, .snow, .embers, .petals, .fireflies, .ash]
+        let palette = SkyTheme.all[rng.int(SkyTheme.all.count)]
+        out.theme = rng.chance(0.5) ? palette : palette.variant(weathers[rng.int(weathers.count)], palette.orb)
+        if island { out.island = islands[rng.int(islands.count)] }
+        out.castlePlan = CastlePlan.allCases[rng.int(CastlePlan.allCases.count)]
+        out.castleStyle = rng.int(CastleStyle.enemy.count)
+        out.castleRow = 4 + rng.int(3)
+        out.playerStyle = rng.int(CastleStyle.player.count)
+        out.towers = rng.chance(0.4)
+        out.keepHP = 30
+        out.castleWallHP = 3
+        out.castleRepair = 2
+        out.keepInterval = 7
+        return out
+    }
+
+    /// Survie : le décor et les châteaux changent à chaque partie.
+    static func survivalRun(variant: UInt64) -> LevelDefinition {
+        let base = LevelDefinition(
+            name: L("Survie"),
+            objective: L("Tiens le plus de vagues possible."),
+            lesson: L("Vagues sans fin"),
+            difficulty: 4, theme: SkyTheme.all[3],
+            gaps: 2, cannons: threeCannons, outposts: [Cell(11, 5), Cell(6, 9)],
+            pieceTier: 2, reserve: 6, wind: 0.5,
+            endless: true, seed: 0x5EED
+        )
+        return randomized(base, seed: variant, island: true)
+    }
+
+    static let survival = survivalRun(variant: 0)
 
     /// Carte commune aux deux joueurs. Duel : vagues sans fin, de plus en plus dures, jusqu'à la
     /// chute d'un cristal. Alliance : cinq vagues à repousser chacun de son côté.
@@ -474,7 +554,7 @@ enum LevelCatalog {
         let theme = SkyTheme.all[rng.int(SkyTheme.all.count)]
         // La citadelle commune réunit deux joueurs sur un seul rempart : vagues plus fournies.
         let waves = endless ? [] : (0..<5).map { WaveGenerator.make(index: $0 + (shared ? 3 : 1), seed: seed) }
-        return LevelDefinition(
+        let level = LevelDefinition(
             name: endless ? L("Duel") : (shared ? L("Citadelle commune") : L("Alliance")),
             objective: endless ? L("Tiens plus longtemps que ton adversaire.") : (shared ? L("Défendez le même rempart à deux.") : L("Repoussez 5 vagues, chacun sa citadelle.")),
             lesson: L("Deux joueurs"),
@@ -483,6 +563,7 @@ enum LevelCatalog {
             buildTime: 26, repairTime: 18, pieceTier: 2, reserve: 6, wind: rng.range(0.2...0.6),
             waves: waves, endless: endless, seed: seed
         )
+        return randomized(level, seed: seed, island: false)
     }
 
     static func todayKey(_ date: Date = Date()) -> String {
@@ -507,7 +588,7 @@ enum LevelCatalog {
         let reserve = 5 + rng.int(3)
         let offset = 2 + rng.int(3)
         let waves = (0..<4).map { WaveGenerator.make(index: $0 + offset, seed: hash) }
-        return LevelDefinition(
+        let level = LevelDefinition(
             name: L("Défi du %@", key.suffix(5).replacingOccurrences(of: "-", with: "/")),
             objective: L("Repousse les 4 vagues du jour avec le meilleur score."),
             lesson: L("Défi quotidien"),
@@ -516,5 +597,8 @@ enum LevelCatalog {
             pieceTier: 2, reserve: reserve, wind: wind,
             waves: waves, seed: hash
         )
+        var dressed = randomized(level, seed: hash, island: false)
+        dressed.island = island
+        return dressed
     }
 }

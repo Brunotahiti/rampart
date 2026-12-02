@@ -23,6 +23,17 @@ final class GameScene: SKScene {
 
     private var wallNodes: [Cell: SKSpriteNode] = [:]
     private var seenWallsVersion = -1
+    // Château ennemi
+    private let castleLayer = SKNode()
+    private let castleGround = SKNode()
+    private var enemyWallNodes: [Cell: SKSpriteNode] = [:]
+    private var seenEnemyWallsVersion = -1
+    private var seenCastleSerial = -1
+    let keepNode = SKSpriteNode(texture: Art.disc, size: CGSize(width: 66, height: 66))
+    private let keepShadow = SKSpriteNode(texture: Art.glow, size: CGSize(width: 80, height: 56))
+    private let keepWard = SKSpriteNode(texture: Art.ring, size: CGSize(width: 92, height: 92))
+    private let keepBarBack = SKSpriteNode(color: UIColor(hex: 0x0B1030, alpha: 0.8), size: CGSize(width: 62, height: 7))
+    private let keepBarFill = SKSpriteNode(color: UIColor(hex: 0xFF6B5E), size: CGSize(width: 60, height: 5))
     private(set) var cannonNodes: [Int: CannonNode] = [:]
     private(set) var enemyNodes: [Int: EnemyNode] = [:]
     private(set) var projectileNodes: [Int: ProjectileNode] = [:]
@@ -52,7 +63,7 @@ final class GameScene: SKScene {
 
     init(session: GameSession) {
         self.session = session
-        backdrop = Backdrop(theme: session.level.theme)
+        backdrop = Backdrop(theme: session.level.theme, reduce: session.store.data.settings.reduceEffects)
         super.init(size: CGSize(width: 844, height: 390))
         scaleMode = .resizeFill
         backgroundColor = UIColor(hex: session.level.theme.top)
@@ -60,6 +71,8 @@ final class GameScene: SKScene {
         addChild(backdrop)
         addChild(board)
         board.addChild(world)
+        world.addChild(castleLayer)
+        castleLayer.addChild(castleGround)
         let layers: [(SKNode, CGFloat)] = [(territoryLayer, 6), (wallLayer, 10), (groundLayer, 12),
                                            (fxLayer, 20), (airLayer, 30), (overlayLayer, 40)]
         for (layer, z) in layers {
@@ -126,7 +139,7 @@ final class GameScene: SKScene {
 
         let ground = SKSpriteNode(texture: Art.island(land: land, theme: theme, seed: session.level.seed))
         ground.anchorPoint = .zero
-        ground.size = Art.islandCanvas
+        ground.size = Art.islandCanvas(columns: Board.maxLandColumn + 1)
         ground.position = CGPoint(x: -Art.islandMargin, y: -Art.islandDepth)
         ground.zPosition = 3
         world.addChild(ground)
@@ -138,20 +151,95 @@ final class GameScene: SKScene {
             tile.zPosition = 4
             world.addChild(tile)
         }
+    }
 
-        for slot in session.level.usedSlots.sorted() {
-            let center = point(Board.enemySlots[slot].center)
-            let size = CGSize(width: cs * 1.9, height: cs * 1.35)
-            let topRect = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
-            let under = CGMutablePath()
-            under.addEllipse(in: topRect.offsetBy(dx: 0, dy: -12))
-            under.move(to: CGPoint(x: topRect.minX + 8, y: topRect.midY - 12))
-            under.addLine(to: CGPoint(x: topRect.maxX - 8, y: topRect.midY - 12))
-            under.addLine(to: CGPoint(x: topRect.midX + CGFloat(rng.range(-8...8)), y: topRect.minY - CGFloat(rng.range(26...44))))
-            under.closeSubpath()
-            world.addChild(shape(under, cliffColor.blended(with: .black, 0.2), z: 1))
-            world.addChild(shape(CGPath(ellipseIn: topRect, transform: nil), cliffColor.blended(with: .white, 0.28), z: 3))
+    // MARK: Château ennemi
+
+    /// Reconstruit l'île et le donjon d'en face quand un nouveau château se présente.
+    private func syncCastle() {
+        let castle = session.castle
+        if seenCastleSerial != session.castleSerial {
+            let first = seenCastleSerial < 0
+            seenCastleSerial = session.castleSerial
+            seenEnemyWallsVersion = -1
+            castleGround.removeAllChildren()
+            let columns = Board.cols - EnemyCastle.firstColumn
+            let ground = SKSpriteNode(texture: Art.island(land: castle.land, theme: session.level.theme,
+                                                          seed: castle.spec.seed, origin: EnemyCastle.firstColumn,
+                                                          columns: columns, shade: 0.3))
+            ground.anchorPoint = .zero
+            ground.size = Art.islandCanvas(columns: columns)
+            ground.position = CGPoint(x: CGFloat(EnemyCastle.firstColumn) * cs - Art.islandMargin, y: -Art.islandDepth)
+            ground.zPosition = 3
+            castleGround.addChild(ground)
+            for cell in castle.land {
+                let tile = SKSpriteNode(texture: Art.tile, size: CGSize(width: cs, height: cs))
+                tile.position = point(cell.center)
+                tile.color = UIColor(hex: 0xFF6B5E)
+                tile.colorBlendFactor = 0.6
+                tile.alpha = (cell.c + cell.r) % 2 == 0 ? 0.12 : 0.05
+                tile.zPosition = 4
+                castleGround.addChild(tile)
+            }
+            keepNode.texture = Art.keep(castle.style)
+            keepNode.position = point(castle.keep.center)
+            keepNode.removeAllActions()
+            keepNode.setScale(1)
+            // Dans une enceinte d'une seule case, le donjon se fait plus petit pour ne pas
+            // mordre sur ses propres murs.
+            let side: CGFloat = castle.interior.count == 1 ? 46 : 64
+            keepNode.size = CGSize(width: side, height: side)
+            keepWard.size = CGSize(width: side + 26, height: side + 26)
+            keepNode.alpha = 1
+            keepNode.colorBlendFactor = 0
+            keepShadow.position = keepNode.position + CGPoint(x: 5, y: -9)
+            keepShadow.size = CGSize(width: side * 1.35, height: side * 0.95)
+            keepWard.position = keepNode.position
+            keepBarBack.position = keepNode.position + CGPoint(x: 0, y: side / 2 + 12)
+            keepBarFill.position = keepNode.position + CGPoint(x: -30, y: side / 2 + 12)
+            if !first {
+                // Les châteaux flottent : le suivant arrive par le large.
+                castleLayer.position = CGPoint(x: cs * 8, y: 0)
+                let arrive = SKAction.move(to: .zero, duration: 0.9)
+                arrive.timingMode = .easeOut
+                castleLayer.run(arrive)
+            }
         }
+        if seenEnemyWallsVersion != session.enemyWallsVersion {
+            seenEnemyWallsVersion = session.enemyWallsVersion
+            let maxHP = max(session.level.castleWallHP, 1)
+            for cell in Array(enemyWallNodes.keys) where session.enemyWalls[cell] == nil {
+                enemyWallNodes[cell]?.removeFromParent()
+                enemyWallNodes[cell] = nil
+            }
+            for (cell, hp) in session.enemyWalls {
+                let ratio = Double(hp) / Double(maxHP)
+                let texture = Art.enemyWall(damage: ratio >= 0.99 ? 0 : (ratio > 0.5 ? 1 : 2), style: castle.style)
+                if let node = enemyWallNodes[cell] {
+                    node.texture = texture
+                } else {
+                    let node = SKSpriteNode(texture: texture, size: Art.wallCanvas)
+                    node.anchorPoint = Art.wallAnchor
+                    node.position = point(cell.center)
+                    node.color = .white
+                    node.zPosition = 10 + CGFloat(Board.rows - cell.r) * 0.01
+                    castleLayer.addChild(node)
+                    enemyWallNodes[cell] = node
+                }
+            }
+        }
+        let standing = session.keepHP > 0
+        keepShadow.isHidden = !standing
+        if !standing, keepNode.alpha == 1, !keepNode.hasActions() { keepNode.alpha = 0.001 }
+        let ratio = CGFloat(session.keepHP) / CGFloat(max(session.keepMaxHP, 1))
+        keepBarFill.xScale = ratio
+        let showBar = standing && session.keepHP < session.keepMaxHP
+        keepBarBack.isHidden = !showBar
+        keepBarFill.isHidden = !showBar
+        // Halo de protection : enceinte intacte (rouge) ou Colosse gardien (or).
+        let warded = standing && (session.castleEnclosed || session.keepGuarded)
+        keepWard.color = UIColor(hex: session.keepGuarded ? 0xFFD772 : 0xFF6B5E)
+        keepWard.alpha += ((warded ? 0.75 : 0) - keepWard.alpha) * 0.15
     }
 
     private func buildFixtures() {
@@ -191,6 +279,24 @@ final class GameScene: SKScene {
         shieldRing.zPosition = 7
         shieldRing.run(.repeatForever(.rotate(byAngle: .pi, duration: 6)))
         groundLayer.addChild(shieldRing)
+
+        keepShadow.color = .black
+        keepShadow.colorBlendFactor = 1
+        keepShadow.alpha = 0.45
+        keepShadow.zPosition = 11.5
+        castleLayer.addChild(keepShadow)
+        keepNode.zPosition = 12
+        castleLayer.addChild(keepNode)
+        keepWard.colorBlendFactor = 1
+        keepWard.alpha = 0
+        keepWard.zPosition = 13
+        keepWard.run(.repeatForever(.rotate(byAngle: -.pi, duration: 8)))
+        castleLayer.addChild(keepWard)
+        keepBarBack.zPosition = 14
+        keepBarFill.zPosition = 15
+        keepBarFill.anchorPoint = CGPoint(x: 0, y: 0.5)
+        castleLayer.addChild(keepBarBack)
+        castleLayer.addChild(keepBarFill)
 
         for cannon in session.cannons {
             let node = CannonNode()
@@ -259,6 +365,7 @@ final class GameScene: SKScene {
 
         session.update(dt)
         handleController(dt)
+        syncCastle()
         syncWalls()
         syncCannons()
         syncEnemies()
@@ -277,6 +384,7 @@ final class GameScene: SKScene {
         seenWallsVersion = session.wallsVersion
         let maxHP = session.upgrades.wallMaxHP
         let tier = min(session.upgrades[.reinforcedWall], 2)
+        let style = session.level.playerStyle
 
         for cell in Array(wallNodes.keys) where session.walls[cell] == nil {
             wallNodes[cell]?.removeFromParent()
@@ -285,13 +393,16 @@ final class GameScene: SKScene {
         for (cell, hp) in session.walls {
             let ratio = Double(hp) / Double(maxHP)
             let damage = ratio >= 0.99 ? 0 : (ratio > 0.5 ? 1 : 2)
-            let texture = Art.wall(damage: damage, tier: tier)
+            let texture = Art.wall(damage: damage, tier: tier, style: style)
             if let node = wallNodes[cell] {
                 node.texture = texture
             } else {
-                let node = SKSpriteNode(texture: texture, size: CGSize(width: cs, height: cs))
+                let node = SKSpriteNode(texture: texture, size: Art.wallCanvas)
+                node.anchorPoint = Art.wallAnchor
                 node.position = point(cell.center)
                 node.color = UIColor(hex: 0xFF6B5E)
+                // Les rangées du bas passent devant celles du haut.
+                node.zPosition = CGFloat(Board.rows - cell.r) * 0.01
                 wallLayer.addChild(node)
                 wallNodes[cell] = node
             }
@@ -430,6 +541,13 @@ final class GameScene: SKScene {
         if let hit = session.enemies.first(where: { Double($0.pos.distance(to: shot.impact)) <= reach + $0.kind.radius }) {
             enemyRing.isHidden = false
             enemyRing.position = point(hit.pos)
+        } else if session.keepHP > 0, session.enemyWalls[Cell.containing(shot.impact)] != nil {
+            // Le tir prévu touchera un mur du château ennemi.
+            enemyRing.isHidden = false
+            enemyRing.position = point(Cell.containing(shot.impact).center)
+        } else if session.keepHP > 0, Double(shot.impact.distance(to: session.castle.keep.center)) <= reach + 0.6 {
+            enemyRing.isHidden = false
+            enemyRing.position = point(session.castle.keep.center)
         } else {
             enemyRing.isHidden = true
         }
@@ -636,6 +754,31 @@ final class GameScene: SKScene {
             ringPulse(at: crystalGlow.position, color: UIColor(hex: 0x7FE9FF), size: 170)
         case .text(let string, let p, let tone):
             floatingText(string, at: point(p), tone: tone)
+        case .enemyWallHit(let cell):
+            enemyWallNodes[cell]?.run(.sequence([.colorize(with: .white, colorBlendFactor: 0.8, duration: 0.05),
+                                                 .colorize(withColorBlendFactor: 0, duration: 0.25)]))
+        case .enemyWallDestroyed(let cell):
+            debris(at: point(cell.center))
+            shake(3)
+        case .enemyWallRepaired(let cell):
+            burst(at: point(cell.center), color: UIColor(hex: 0xFF9A8F), count: 8, reach: 30, smoke: false)
+        case .keepHit:
+            keepNode.color = .white
+            keepNode.run(.sequence([.colorize(withColorBlendFactor: 0.8, duration: 0.05),
+                                    .colorize(withColorBlendFactor: 0, duration: 0.3)]))
+            ringPulse(at: keepNode.position, color: UIColor(hex: 0xFFD772), size: 130)
+            shake(4)
+        case .keepShield:
+            ringPulse(at: keepNode.position, color: UIColor(hex: session.keepGuarded ? 0xFFD772 : 0xFF6B5E), size: 150)
+        case .keepDestroyed:
+            let at = keepNode.position
+            flash(at: at, color: UIColor(hex: 0xFFB36B), size: 260)
+            burst(at: at, color: UIColor(hex: 0xFF6B5E), count: 26, reach: 130, smoke: true)
+            burst(at: at, color: UIColor(hex: 0xFFD772), count: 18, reach: 90, smoke: false)
+            ringPulse(at: at, color: UIColor(hex: 0xFFD772), size: 240)
+            for _ in 0..<4 { debris(at: at + CGPoint(x: CGFloat.random(in: -20...20), y: CGFloat.random(in: -20...20))) }
+            keepNode.run(.group([.fadeAlpha(to: 0.001, duration: 0.5), .scale(to: 0.5, duration: 0.5)]))
+            shake(10)
         }
     }
 

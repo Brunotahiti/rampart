@@ -28,6 +28,16 @@ final class EnemyNode: SKNode {
             bob.timingMode = .easeInEaseOut
             body.run(.repeatForever(bob))
         }
+        if enemy.kind != .airship {
+            // Ombre portée : l'engin est posé sur le sol, pas plaqué dessus.
+            let shadow = SKSpriteNode(texture: Art.glow, size: CGSize(width: body.size.width * 1.25, height: body.size.height * 0.9))
+            shadow.color = .black
+            shadow.colorBlendFactor = 1
+            shadow.alpha = 0.4
+            shadow.position = CGPoint(x: 4, y: -7)
+            shadow.zPosition = -1
+            addChild(shadow)
+        }
         body.color = .white
         addChild(body)
 
@@ -166,6 +176,13 @@ final class CannonNode: SKNode {
         marker.isHidden = true
         marker.run(.repeatForever(.sequence([.scale(to: 1.12, duration: 0.6), .scale(to: 0.94, duration: 0.6)])))
         addChild(marker)
+        let shadow = SKSpriteNode(texture: Art.glow, size: CGSize(width: 54, height: 40))
+        shadow.color = .black
+        shadow.colorBlendFactor = 1
+        shadow.alpha = 0.4
+        shadow.position = CGPoint(x: 4, y: -7)
+        shadow.zPosition = -0.5
+        addChild(shadow)
         addChild(base)
         barrel.anchorPoint = CGPoint(x: 0.22, y: 0.5)
         barrel.zPosition = 1

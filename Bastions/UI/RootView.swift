@@ -60,6 +60,10 @@ struct BastionsApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                #if DEBUG
+                .modifier(DuoDebugFrame())
+                #endif
+                .background(HingeWatcher().frame(width: 0, height: 0))
                 .environmentObject(router)
                 .environmentObject(store)
                 .preferredColorScheme(.dark)

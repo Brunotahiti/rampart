@@ -163,6 +163,9 @@ struct SavedGame: Codable {
     var enemiesSpawned: Int
     var wavesCleared: Int
     var live: LiveState?
+    /// Château ennemi et tirage du décor (absents des sauvegardes plus anciennes).
+    var castle: CastleSave?
+    var variant: UInt64?
 }
 
 struct SaveData: Codable {
