@@ -10,7 +10,7 @@ final class GameScene: SKScene {
         didSet { if insets != oldValue { layoutBoard() } }
     }
 
-    private let cs = Board.cellSize
+    let cs = Board.cellSize
     private let backdrop: Backdrop
     private let board = SKNode()
     let world = SKNode()
@@ -23,9 +23,11 @@ final class GameScene: SKScene {
 
     private var wallNodes: [Cell: SKSpriteNode] = [:]
     private var seenWallsVersion = -1
-    private var cannonNodes: [Int: CannonNode] = [:]
-    private var enemyNodes: [Int: EnemyNode] = [:]
-    private var projectileNodes: [Int: ProjectileNode] = [:]
+    private(set) var cannonNodes: [Int: CannonNode] = [:]
+    private(set) var enemyNodes: [Int: EnemyNode] = [:]
+    private(set) var projectileNodes: [Int: ProjectileNode] = [:]
+    /// Les créatures et leurs gags (pure mise en scène).
+    private(set) var gags: Gags!
     private var ghostNodes: [SKSpriteNode] = []
     private var previewDots: [SKSpriteNode] = []
     private let impactRing = SKSpriteNode(texture: Art.ring, size: CGSize(width: 44, height: 44))
@@ -66,6 +68,8 @@ final class GameScene: SKScene {
         }
         buildIsland()
         buildFixtures()
+        gags = Gags(scene: self)
+        gags.setUp()
     }
 
     required init?(coder: NSCoder) {
@@ -265,6 +269,7 @@ final class GameScene: SKScene {
         for event in session.takeEvents() {
             play(event)
         }
+        gags.endFrame(dt)
     }
 
     private func syncWalls() {
@@ -339,6 +344,7 @@ final class GameScene: SKScene {
         }
         for id in Array(enemyNodes.keys) where !alive.contains(id) {
             let node = enemyNodes.removeValue(forKey: id)
+            if let node { gags.orphanCrews(node.detachCrew(into: gags.layer)) }
             node?.run(.sequence([.group([.fadeOut(withDuration: 0.25), .scale(to: 0.7, duration: 0.25)]), .removeFromParent()]))
         }
     }
@@ -442,6 +448,7 @@ final class GameScene: SKScene {
 
     private func handleController(_ dt: Double) {
         let actions = input.poll(dt)
+        if !actions.isEmpty { gags.touched() }
         cursorNode.isHidden = !input.isActive
         guard input.isActive else { return }
         cursorNode.position = point(input.cursor)
@@ -494,6 +501,7 @@ final class GameScene: SKScene {
     private enum TouchStage { case began, moved, ended, cancelled }
 
     private func handle(_ touches: Set<UITouch>, _ stage: TouchStage) {
+        gags.touched()
         guard let touch = touches.first, !session.paused else {
             ghostAnchor = nil
             return
@@ -554,6 +562,7 @@ final class GameScene: SKScene {
     // MARK: Événements → effets
 
     private func play(_ event: GameEvent) {
+        gags.handle(event)
         switch event {
         case .wallsPlaced(let cells):
             for cell in cells {
@@ -652,7 +661,7 @@ final class GameScene: SKScene {
         node.run(.sequence([.group([.scale(to: 1, duration: 0.35), .fadeOut(withDuration: 0.35)]), .removeFromParent()]))
     }
 
-    private func burst(at position: CGPoint, color: UIColor, count: Int, reach: CGFloat, smoke: Bool) {
+    func burst(at position: CGPoint, color: UIColor, count: Int, reach: CGFloat, smoke: Bool) {
         let sparks = reduceEffects ? max(2, count / 4) : count
         for _ in 0..<sparks {
             let spark = SKSpriteNode(texture: Art.glow, size: CGSize(width: 12, height: 12))

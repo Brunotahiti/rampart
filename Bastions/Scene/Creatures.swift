@@ -453,6 +453,21 @@ private enum Sketch {
 }
 
 extension Art {
+    /// Couronne du chef Ronchon, perché sur le Colosse.
+    static let crown = texture("crown", size: CGSize(width: 14, height: 9)) { _, _ in
+        let p = UIBezierPath()
+        p.move(to: CGPoint(x: 1, y: 8))
+        p.addLine(to: CGPoint(x: 1, y: 2))
+        p.addLine(to: CGPoint(x: 4.5, y: 5))
+        p.addLine(to: CGPoint(x: 7, y: 1))
+        p.addLine(to: CGPoint(x: 9.5, y: 5))
+        p.addLine(to: CGPoint(x: 13, y: 2))
+        p.addLine(to: CGPoint(x: 13, y: 8))
+        p.close()
+        Sketch.fill(p, 0xFFD772)
+        Sketch.stroke(p, Sketch.ink, 1)
+    }
+
     private static var creatureImages: [String: UIImage] = [:]
 
     /// Image d'une créature, aussi utilisée telle quelle par l'écran de fin en SwiftUI.
@@ -550,6 +565,27 @@ final class CreatureNode: SKNode {
         let left = SKAction.rotate(toAngle: 0.25, duration: 0.07)
         let right = SKAction.rotate(toAngle: -0.25, duration: 0.07)
         body.run(.sequence([left, right, left, right, left, right, .rotate(toAngle: 0, duration: 0.07)]), withKey: "shake")
+    }
+
+    /// Petite danse sur place : sauts en se retournant à chaque fois, puis retour au repos.
+    func dance(times: Int = 3, pose dancePose: CreaturePose = .cheer, then next: CreaturePose = .stand) {
+        stopIdle()
+        setPose(dancePose)
+        var steps: [SKAction] = []
+        for i in 0..<times {
+            let up = SKAction.moveBy(x: 0, y: 6, duration: 0.1)
+            up.timingMode = .easeOut
+            let down = SKAction.moveBy(x: 0, y: -6, duration: 0.1)
+            down.timingMode = .easeIn
+            steps.append(.run { [weak self] in self?.face(left: i % 2 == 0) })
+            steps.append(contentsOf: [up, down])
+        }
+        steps.append(.run { [weak self] in
+            self?.face(left: false)
+            self?.setPose(next)
+            self?.idle()
+        })
+        body.run(.sequence(steps), withKey: "dance")
     }
 
     /// Court vers `point` en se dandinant, s'efface et se retire de la scène.

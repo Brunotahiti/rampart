@@ -4,7 +4,12 @@ final class EnemyNode: SKNode {
     private let body: SKSpriteNode
     private let barBack = SKSpriteNode(color: UIColor(hex: 0x0B1030, alpha: 0.8), size: CGSize(width: 32, height: 5))
     private let barFill = SKSpriteNode(color: UIColor(hex: 0xFF6B5E), size: CGSize(width: 30, height: 3))
-    private let kind: EnemyKind
+    let kind: EnemyKind
+    /// L'équipage de Ronchons, purement décoratif : il suit l'engin et le quitte à sa destruction.
+    private(set) var crew: [CreatureNode] = []
+    private var crewOffsets: [CGPoint] = []
+    private var lastTaunt: TimeInterval = 0
+    private var lastPileUp: TimeInterval = 0
 
     init(enemy: Enemy) {
         kind = enemy.kind
@@ -45,9 +50,82 @@ final class EnemyNode: SKNode {
         addChild(barBack)
         addChild(barFill)
 
+        setUpCrew()
+
         alpha = 0
         setScale(0.6)
         run(.group([.fadeIn(withDuration: 0.3), .scale(to: 1, duration: 0.3)]))
+    }
+
+    private func setUpCrew() {
+        let reduce = ProgressStore.shared.data.settings.reduceEffects
+        let offsets: [CGPoint]
+        switch kind {
+        case .catapult, .ballista: offsets = [CGPoint(x: -25, y: -4), CGPoint(x: 25, y: -4)]
+        case .ram: offsets = [CGPoint(x: -26, y: -10), CGPoint(x: -26, y: 10), CGPoint(x: -38, y: 0)]
+        case .airship: offsets = [CGPoint(x: 0, y: -18)]
+        case .sapper: offsets = [CGPoint(x: -15, y: 0)]
+        case .colossus: offsets = [CGPoint(x: 0, y: 38)]
+        }
+        for offset in offsets {
+            guard CreatureCensus.canSpawn(reduceEffects: reduce) else { break }
+            let member = CreatureNode(.ronchon)
+            member.setScale(0.8)
+            member.position = offset
+            member.zPosition = 1
+            member.face(left: offset.x > 0)
+            if kind == .colossus {
+                let crown = SKSpriteNode(texture: Art.crown, size: CGSize(width: 12, height: 8))
+                crown.position = CGPoint(x: 1, y: 15)
+                crown.zPosition = 1
+                member.body.addChild(crown)
+            }
+            member.idle()
+            addChild(member)
+            crew.append(member)
+            crewOffsets.append(offset)
+        }
+    }
+
+    /// Rend l'équipage à `layer`, à la même place à l'écran, pour qu'il survive au fondu de l'engin.
+    func detachCrew(into layer: SKNode) -> [CreatureNode] {
+        let members = crew
+        crew = []
+        crewOffsets = []
+        for member in members {
+            let p = layer.convert(member.position, from: self)
+            member.removeFromParent()
+            member.position = p
+            layer.addChild(member)
+        }
+        return members
+    }
+
+    /// Danse moqueuse après un tir raté à côté. Renvoie `false` pendant la seconde qui suit
+    /// la précédente : les éclats d'un même tir ne relancent pas la danse.
+    func crewTaunt() -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard !crew.isEmpty, now - lastTaunt > 1 else { return false }
+        lastTaunt = now
+        for member in crew { member.dance(times: 4, pose: .cheer) }
+        return true
+    }
+
+    /// Le bélier bute contre le mur : ses pousseurs s'écrasent en accordéon, sonnés.
+    func crewPileUp() -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard kind == .ram, !crew.isEmpty, now - lastPileUp > 1.5 else { return false }
+        lastPileUp = now
+        for (i, member) in crew.enumerated() {
+            member.stopIdle()
+            member.setPose(.dizzy)
+            let push = SKAction.moveBy(x: CGFloat(i + 1) * 3, y: 0, duration: 0.06)
+            member.body.run(.sequence([push, .wait(forDuration: 0.9), push.reversed(), .run { [weak member] in
+                member?.setPose(.stand)
+                member?.idle()
+            }]), withKey: "pile")
+        }
+        return true
     }
 
     required init?(coder: NSCoder) {
@@ -56,7 +134,15 @@ final class EnemyNode: SKNode {
 
     func sync(_ enemy: Enemy, cellSize: CGFloat) {
         position = CGPoint(x: enemy.pos.x * cellSize, y: enemy.pos.y * cellSize)
-        if kind == .ram || kind == .sapper { body.zRotation = enemy.heading }
+        if kind == .ram || kind == .sapper {
+            body.zRotation = enemy.heading
+            // L'équipage suit l'orientation de l'engin, mais reste debout.
+            let c = cos(enemy.heading), s = sin(enemy.heading)
+            for (member, offset) in zip(crew, crewOffsets) {
+                member.position = CGPoint(x: offset.x * c - offset.y * s, y: offset.x * s + offset.y * c)
+                member.face(left: c < 0)
+            }
+        }
         body.colorBlendFactor = enemy.flash > 0 ? 0.8 : 0
         body.blendMode = enemy.flash > 0 ? .add : .alpha
         let ratio = CGFloat(max(enemy.hp, 0)) / CGFloat(max(enemy.maxHP, 1))
