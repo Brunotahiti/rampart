@@ -571,7 +571,12 @@ final class CreatureNode: SKNode {
     private let eyeSprite: SKSpriteNode
     private let pupils: SKSpriteNode
     private let brow: SKSpriteNode
-    /// Casque ou casserole : une pièce à part, qui rebondit et s'envole.
+    /// Casque ou casserole : une pièce à part, qui rebondit et s'envole. Trois étages, chacun
+    /// seul maître de sa position, pour que les gags ne décalent jamais le chapeau : `hatMount`
+    /// le pose selon l'humeur (déplacements absolus), `hatShake` tremble dans la panique, et
+    /// `hat` porte les gags (rebonds, vrilles, envol), toujours relatifs et de somme nulle.
+    private let hatMount = SKNode()
+    private let hatShake = SKNode()
     let hat: SKSpriteNode
     private let stars: SKSpriteNode
     private var hatGone = false
@@ -623,8 +628,10 @@ final class CreatureNode: SKNode {
         brow.zPosition = 3
         brow.isHidden = faction == .bricolo
         body.addChild(brow)
-        hat.zPosition = 4
-        body.addChild(hat)
+        hatMount.zPosition = 4
+        body.addChild(hatMount)
+        hatMount.addChild(hatShake)
+        hatShake.addChild(hat)
         stars.position = CreatureNode.local(Sketch.headPoint)
         stars.zPosition = 5
         body.addChild(stars)
@@ -667,6 +674,7 @@ final class CreatureNode: SKNode {
         if hasPupils { pupils.texture = Art.creaturePart(faction, .pupils(wide: look.eyes == .wide)) }
         pupilRest = look.eyes == .normal ? CGPoint(x: 0.45, y: -0.45) : .zero
         pupils.removeAction(forKey: "jitter")
+        pupils.removeAction(forKey: "look")
         pupils.position = pupilRest
         if pose == .panic {
             // Les yeux affolés partent dans tous les sens.
@@ -686,10 +694,11 @@ final class CreatureNode: SKNode {
             stars.removeAction(forKey: "spin")
         }
         setHat(look.hat, animated: animated)
-        hat.removeAction(forKey: "jitter")
+        hatShake.removeAction(forKey: "jitter")
+        hatShake.position = .zero
         if pose == .panic, !hatGone {
             let jitter = SKAction.sequence([.moveBy(x: 0, y: 1.5, duration: 0.06), .moveBy(x: 0, y: -1.5, duration: 0.06)])
-            hat.run(.repeatForever(jitter), withKey: "jitter")
+            hatShake.run(.repeatForever(jitter), withKey: "jitter")
         }
     }
 
@@ -715,20 +724,24 @@ final class CreatureNode: SKNode {
         if hatGone {
             // Il retombe du ciel sur la tête, avec un rebond.
             hatGone = false
+            hatMount.removeAction(forKey: "hat")
+            hatMount.position = base
+            hatMount.zRotation = angle
             hat.removeAllActions()
-            hat.position = base + CGPoint(x: 0, y: 26)
-            hat.zRotation = angle
+            hat.position = CGPoint(x: 0, y: 26)
+            hat.zRotation = 0
             hat.alpha = 1
-            let drop = SKAction.move(to: base, duration: 0.22)
+            let drop = SKAction.move(to: .zero, duration: 0.22)
             drop.timingMode = .easeIn
             hat.run(.sequence([drop, bounceAction()]), withKey: "hat")
         } else if animated {
             let move = SKAction.move(to: base, duration: 0.12)
             move.timingMode = .easeOut
-            hat.run(.group([move, .rotate(toAngle: angle, duration: 0.12, shortestUnitArc: true)]), withKey: "hat")
+            hatMount.run(.group([move, .rotate(toAngle: angle, duration: 0.12, shortestUnitArc: true)]), withKey: "hat")
         } else {
-            hat.position = base
-            hat.zRotation = angle
+            hatMount.removeAction(forKey: "hat")
+            hatMount.position = base
+            hatMount.zRotation = angle
         }
     }
 
@@ -741,15 +754,18 @@ final class CreatureNode: SKNode {
         return .group([.sequence([down, up]), wobble])
     }
 
+    /// Vrai pendant l'envol ou la retombée du chapeau : aucun autre gag ne s'y ajoute.
+    private var hatBusy: Bool { hatGone || hat.action(forKey: "hat") != nil }
+
     /// Le chapeau tressaute à l'atterrissage.
     func hatBounce() {
-        guard !hatGone else { return }
+        guard !hatBusy else { return }
         hat.run(bounceAction(), withKey: "bounce")
     }
 
     /// Le chapeau saute en vrillant, puis retombe sur la tête.
     func popHat() {
-        guard !hatGone, hat.action(forKey: "pop") == nil else { return }
+        guard !hatBusy, hat.action(forKey: "pop") == nil else { return }
         let up = SKAction.moveBy(x: 0, y: 14, duration: 0.18)
         up.timingMode = .easeOut
         let down = SKAction.moveBy(x: 0, y: -14, duration: 0.18)
@@ -833,7 +849,7 @@ final class CreatureNode: SKNode {
     }
 
     private func hatLag() {
-        guard !hatGone else { return }
+        guard !hatBusy else { return }
         hat.run(.sequence([.moveBy(x: 0, y: -1.2, duration: 0.05), .moveBy(x: 0, y: 1.2, duration: 0.1)]), withKey: "lag")
     }
 
@@ -873,7 +889,7 @@ final class CreatureNode: SKNode {
         let left = SKAction.rotate(toAngle: 0.14, duration: 0.07)
         let right = SKAction.rotate(toAngle: -0.14, duration: 0.07)
         body.run(.sequence([left, right, left, right, left, right, .rotate(toAngle: 0, duration: 0.07)]), withKey: "shake")
-        if !hatGone {
+        if !hatBusy {
             hat.run(.sequence([.wait(forDuration: 0.04), .rotate(byAngle: 0.2, duration: 0.07), .rotate(byAngle: -0.4, duration: 0.14),
                                .rotate(byAngle: 0.4, duration: 0.14), .rotate(byAngle: -0.2, duration: 0.07)]), withKey: "shakeHat")
         }
@@ -889,20 +905,22 @@ final class CreatureNode: SKNode {
         }
     }
 
-    /// Petits nuages de poussière aux pieds.
+    /// Petits nuages de poussière aux pieds. Ils sont posés sur le décor, pas sur la créature :
+    /// en pleine course, ils restent derrière elle.
     func puff(_ count: Int, behind: Bool = false) {
-        guard !reduceEffects, parent != nil else { return }
+        guard !reduceEffects, let ground = parent else { return }
         let back: CGFloat = flip.xScale < 0 ? 1 : -1
         for i in 0..<count {
             let dust = SKSpriteNode(texture: Art.glow, size: CGSize(width: 9, height: 9))
             dust.color = UIColor(hex: 0xD8D2C4)
             dust.colorBlendFactor = 1
             dust.alpha = 0.75
-            dust.zPosition = -1
+            dust.zPosition = zPosition - 0.5
             let dir: CGFloat = behind ? back : (i % 2 == 0 ? -1 : 1)
-            dust.position = CGPoint(x: dir * 4, y: CreatureNode.rootBase.y + 1)
-            addChild(dust)
-            dust.run(.sequence([.group([.moveBy(x: dir * 10, y: 3, duration: 0.3), .scale(to: 1.8, duration: 0.3),
+            dust.position = ground.convert(CGPoint(x: dir * 4, y: CreatureNode.rootBase.y + 1), from: self)
+            dust.setScale(xScale)
+            ground.addChild(dust)
+            dust.run(.sequence([.group([.moveBy(x: dir * 10 * xScale, y: 3 * xScale, duration: 0.3), .scale(to: 1.8 * xScale, duration: 0.3),
                                         .fadeOut(withDuration: 0.3)]), .removeFromParent()]))
         }
     }
