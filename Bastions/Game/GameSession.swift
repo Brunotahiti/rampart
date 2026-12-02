@@ -216,7 +216,9 @@ final class GameSession: ObservableObject {
         tutorial == .selectCannon || tutorial == .aim || tutorial == .fire
     }
 
-    init(mode: GameMode, store: ProgressStore, saved: SavedGame? = nil) {
+    /// `seed` remplace l'horloge dans le tirage de la partie : seul `BalanceBot` s'en sert, pour
+    /// que deux mesures du même code donnent exactement les mêmes chiffres.
+    init(mode: GameMode, store: ProgressStore, saved: SavedGame? = nil, seed: UInt64? = nil) {
         self.mode = mode
         self.store = store
         let draw = saved?.variant ?? UInt64.random(in: 1...UInt64.max)
@@ -233,7 +235,7 @@ final class GameSession: ObservableObject {
         if case .daily = mode {
             rng = SeededRNG(seed: level.seed)
         } else {
-            rng = SeededRNG(seed: level.seed ^ UInt64(Date().timeIntervalSince1970 * 1000))
+            rng = SeededRNG(seed: level.seed ^ (seed ?? UInt64(Date().timeIntervalSince1970 * 1000)))
         }
         cannons = level.cannons.enumerated().map { Cannon(id: $0.offset, cell: $0.element) }
         for cell in level.validOutposts(land: land) {
