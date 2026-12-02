@@ -31,10 +31,6 @@ final class AudioManager {
     private var started = false
     private var nextPlayer = 0
     private var settings = GameSettings()
-    /// Voix des créatures : deux lecteurs par camp, jamais interrompus. Une voix demandée
-    /// quand les deux lecteurs de son camp parlent déjà est simplement sautée.
-    private var voiceSlots: [(node: AVAudioPlayerNode, faction: Faction, busyUntil: TimeInterval)] = []
-    private var voiceBuffers: [VoiceLine: [AVAudioPCMBuffer]] = [:]
 
     private init() {}
 
@@ -58,12 +54,6 @@ final class AudioManager {
             engine.connect(node, to: sfxMixer, format: format)
             players.append(node)
         }
-        for faction in [Faction.bricolo, .bricolo, .ronchon, .ronchon] {
-            let node = AVAudioPlayerNode()
-            engine.attach(node)
-            engine.connect(node, to: sfxMixer, format: format)
-            voiceSlots.append((node, faction, 0))
-        }
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
@@ -71,17 +61,10 @@ final class AudioManager {
             for sound in Sound.allCases {
                 made[sound] = Synth.buffer(for: sound, format: format)
             }
-            var voices: [VoiceLine: [AVAudioPCMBuffer]] = [:]
-            for line in VoiceLine.allCases {
-                voices[line] = (0..<VoiceSynth.variants).compactMap {
-                    Synth.pack(VoiceSynth.samples(line, variant: $0), format: format)
-                }
-            }
             let music = Synth.musicLoop(format: format)
             let siege = Synth.siegeLoop(format: format)
             DispatchQueue.main.async {
                 self.buffers = made
-                self.voiceBuffers = voices
                 self.musicBuffer = music
                 self.siegeBuffer = siege
                 self.ready = true
@@ -148,23 +131,6 @@ final class AudioManager {
         nextPlayer = (nextPlayer + 1) % players.count
         node.volume = volume
         node.scheduleBuffer(buffer, at: nil, options: .interrupts)
-        if !node.isPlaying { node.play() }
-    }
-
-    func play(_ line: VoiceLine) {
-        guard ready, engine.isRunning, settings.sfxVolume > 0.01,
-              let buffer = voiceBuffers[line]?.randomElement() else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        // La chanson de victoire et les sanglots de fin ne sont jamais sautés : ils coupent
-        // la voix de leur camp qui finit le plus tôt.
-        let essential = line == .bricoloSong || line == .bricoloSob
-        let free = voiceSlots.indices.first { voiceSlots[$0].faction == line.faction && voiceSlots[$0].busyUntil <= now }
-        let oldest = voiceSlots.indices.filter { voiceSlots[$0].faction == line.faction }
-            .min { voiceSlots[$0].busyUntil < voiceSlots[$1].busyUntil }
-        guard let slot = free ?? (essential ? oldest : nil) else { return }
-        let node = voiceSlots[slot].node
-        voiceSlots[slot].busyUntil = now + Double(buffer.frameLength) / Synth.rate
-        node.scheduleBuffer(buffer, at: nil, options: free == nil ? .interrupts : [])
         if !node.isPlaying { node.play() }
     }
 }
@@ -317,7 +283,7 @@ private enum Synth {
         return pack(data, format: format)
     }
 
-    static func pack(_ data: [Float], format: AVAudioFormat) -> AVAudioPCMBuffer? {
+    private static func pack(_ data: [Float], format: AVAudioFormat) -> AVAudioPCMBuffer? {
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(data.count)),
               let channel = buffer.floatChannelData?[0] else { return nil }
         buffer.frameLength = AVAudioFrameCount(data.count)

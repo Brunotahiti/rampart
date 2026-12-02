@@ -850,8 +850,7 @@ final class GameSession: ObservableObject {
             best: max(previousBest, countsAsBest ? score : previousBest),
             isBest: countsAsBest && score > previousBest && score > 0
         )
-        // Les Bricolos chantent leur victoire, ou sanglotent.
-        Voice.play(victory ? .bricoloSong : .bricoloSob)
+        audio.play(victory ? .victory : .defeat)
         if victory { Haptics.success() } else { Haptics.error() }
     }
 

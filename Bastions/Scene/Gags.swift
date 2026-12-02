@@ -21,7 +21,6 @@ final class Gags {
     private var napping = false
     private var snoreTimer = 0.0
     private var wasClosed = false
-    private var lastSpoken: [VoiceLine: TimeInterval] = [:]
     private var lastNope: TimeInterval = 0
 
     init(scene: GameScene) {
@@ -35,12 +34,6 @@ final class Gags {
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
     private var cs: CGFloat { Board.cellSize }
     private var rare: Bool { !reduceEffects && Int.random(in: 0..<8) == 0 }
-
-    private func say(_ line: VoiceLine, cooldown: Double = 0.4) {
-        if let last = lastSpoken[line], now - last < cooldown { return }
-        lastSpoken[line] = now
-        Voice.play(line)
-    }
 
     private func spawn(_ faction: Faction, at p: CGPoint, pose: CreaturePose = .stand) -> CreatureNode? {
         guard CreatureCensus.canSpawn(reduceEffects: reduceEffects) else { return nil }
@@ -105,11 +98,6 @@ final class Gags {
     private func eject(_ crew: [CreatureNode], from at: CGPoint) {
         guard !crew.isEmpty else { return }
         let variant = reduceEffects ? 0 : Int.random(in: 0..<3)
-        switch variant {
-        case 1: say(.ronchonScream)
-        case 2: say(.ronchonWhee)
-        default: say(.ronchonOuch)
-        }
         for node in crew {
             node.setPose(.panic)
             let side: CGFloat = Bool.random() ? 1 : -1
@@ -157,7 +145,6 @@ final class Gags {
 
     private func retreat() {
         guard !orphans.isEmpty else { return }
-        say(.ronchonGrumble)
         for node in orphans {
             node.stopIdle()
             node.setPose(.flag)
@@ -173,7 +160,6 @@ final class Gags {
     private func castleFlee() {
         guard scene.keepNode.parent != nil else { return }
         let keep = layer.convert(CGPoint.zero, from: scene.keepNode)
-        say(.ronchonScream)
         for i in 0..<(reduceEffects ? 2 : 4) {
             guard let node = spawn(.ronchon, at: keep + CGPoint(x: CGFloat(i - 1) * 12, y: 0), pose: .panic) else { break }
             let landing = keep + CGPoint(x: CGFloat.random(in: -50...50), y: CGFloat.random(in: -40...30))
@@ -203,7 +189,6 @@ final class Gags {
         rider.position = CGPoint(x: 0, y: 10)
         carrier.body.addChild(rider)
         stowaways[projectile.id] = rider
-        say(.ronchonScream)
     }
 
     private func updateStowaways() {
@@ -239,7 +224,6 @@ final class Gags {
     // MARK: Bricolos
 
     private func guardiansPanic() {
-        say(.bricoloScream, cooldown: 1)
         for (node, home) in zip(guardians, guardianHomes) where node.action(forKey: "panic") == nil {
             wake()
             node.stopIdle()
@@ -257,8 +241,7 @@ final class Gags {
         }
     }
 
-    private func guardiansCheer(_ line: VoiceLine) {
-        say(line, cooldown: 1)
+    private func guardiansCheer() {
         for node in guardians where node.action(forKey: "panic") == nil {
             node.dance(times: 2, pose: .cheer)
         }
@@ -290,7 +273,6 @@ final class Gags {
         node.body.removeAction(forKey: "recoil")
         node.setPose(.sooty)
         scene.burst(at: node.position + CGPoint(x: 0, y: 10), color: UIColor(hex: 0x6A6A74), count: 5, reach: 20, smoke: true)
-        say(.bricoloOuch)
     }
 
     /// Un ouvrier passager, qui apparaît le temps d'un gag puis s'efface.
@@ -359,23 +341,17 @@ final class Gags {
             glance(at: scene.point(p), within: cs * 5)
         case .explosion(let p, .playerMiss):
             glance(at: scene.point(p), within: cs * 5)
-            if let enemy = nearestEnemy(to: scene.point(p), within: cs * 2), enemy.crewTaunt() {
-                say(.ronchonLaugh, cooldown: 1)
-            }
+            _ = nearestEnemy(to: scene.point(p), within: cs * 2)?.crewTaunt()
         case .explosion(let p, .dust):
             let at = scene.point(p)
             if rare, nearestEnemy(to: at, within: cs * 0.5, where: { $0.kind == .catapult }) != nil {
                 stowaway(from: at)
             }
         case .wallHit(let cell):
-            if let ram = nearestEnemy(to: scene.point(cell.center), within: cs * 1.2, where: { $0.kind == .ram }),
-               ram.crewPileUp() {
-                say(.ronchonOuch, cooldown: 1)
-            }
+            _ = nearestEnemy(to: scene.point(cell.center), within: cs * 1.2, where: { $0.kind == .ram })?.crewPileUp()
         case .crystalHit:
             guardiansPanic()
         case .shieldHit:
-            say(.bricoloPhew, cooldown: 2)
             for node in guardians where node.action(forKey: "panic") == nil { node.hop(height: 6) }
         case .cannonFired(let id):
             gunnerFired(id)
@@ -387,7 +363,6 @@ final class Gags {
             worker(at: center(of: cells), life: 0.9) { node in
                 node.hop(height: 12, then: .cheer)
             }
-            say(.bricoloTadaa, cooldown: 1.5)
         case .invalid(let cells):
             let onBoard = cells.filter { Board.contains($0) }
             guard !onBoard.isEmpty, now - lastNope > 1 else { return }
@@ -395,7 +370,6 @@ final class Gags {
             worker(at: center(of: onBoard)) { node in
                 node.shakeHead()
             }
-            say(.bricoloNope)
         case .wallRepaired(let cell):
             let ouch = rare
             worker(at: scene.point(cell.center), life: ouch ? 1.4 : 1) { node in
@@ -407,7 +381,6 @@ final class Gags {
                     }]))
                 }
             }
-            if ouch { say(.bricoloOuch) }
         default:
             break
         }
@@ -435,7 +408,7 @@ final class Gags {
         orphans = []
 
         let closed = !session.territory.isEmpty
-        if session.isBuilding, closed, !wasClosed { guardiansCheer(.bricoloTadaa) }
+        if session.isBuilding, closed, !wasClosed { guardiansCheer() }
         wasClosed = closed
 
         guard session.isBuilding, !session.paused, session.result == nil else {
@@ -455,7 +428,6 @@ final class Gags {
             if snoreTimer <= 0 {
                 snoreTimer = 3
                 zzz(above: sleeper)
-                say(.bricoloSnore, cooldown: 2.5)
             }
         }
     }
