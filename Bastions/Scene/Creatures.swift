@@ -797,7 +797,7 @@ final class CreatureNode: SKNode {
     /// Regarde vers `p`, donné dans le repère de `space`. Le sourcil des Ronchons se lève.
     func look(at p: CGPoint, in space: SKNode) {
         guard !pupils.isHidden, pose != .panic else { return }
-        let me = space.convert(.zero, from: eyes)
+        let me = space.convert(CGPoint.zero, from: eyes)
         var d = CGPoint(x: p.x - me.x, y: p.y - me.y)
         if flip.xScale < 0 { d.x = -d.x }
         let length = max(1, hypot(d.x, d.y))

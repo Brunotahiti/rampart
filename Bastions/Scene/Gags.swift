@@ -172,7 +172,7 @@ final class Gags {
     /// Le donjon ennemi tombe : sa garnison de Ronchons détale, drapeau blanc au vent.
     private func castleFlee() {
         guard scene.keepNode.parent != nil else { return }
-        let keep = layer.convert(.zero, from: scene.keepNode)
+        let keep = layer.convert(CGPoint.zero, from: scene.keepNode)
         say(.ronchonScream)
         for i in 0..<(reduceEffects ? 2 : 4) {
             guard let node = spawn(.ronchon, at: keep + CGPoint(x: CGFloat(i - 1) * 12, y: 0), pose: .panic) else { break }
@@ -209,7 +209,7 @@ final class Gags {
     private func updateStowaways() {
         for (id, rider) in stowaways {
             if scene.projectileNodes[id] != nil, rider.parent != nil {
-                stowawayPositions[id] = layer.convert(.zero, from: rider)
+                stowawayPositions[id] = layer.convert(CGPoint.zero, from: rider)
                 continue
             }
             stowaways[id] = nil
@@ -231,7 +231,7 @@ final class Gags {
         var watchers = guardians + Array(gunners.values)
         for enemy in scene.enemyNodes.values { watchers += enemy.crew }
         for creature in watchers where creature.parent != nil {
-            let me = layer.convert(.zero, from: creature)
+            let me = layer.convert(CGPoint.zero, from: creature)
             if hypot(me.x - p.x, me.y - p.y) <= distance { creature.look(at: p, in: layer) }
         }
     }
