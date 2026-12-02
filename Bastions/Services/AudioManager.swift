@@ -155,10 +155,16 @@ final class AudioManager {
         guard ready, engine.isRunning, settings.sfxVolume > 0.01,
               let buffer = voiceBuffers[line]?.randomElement() else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        guard let slot = voiceSlots.firstIndex(where: { $0.faction == line.faction && $0.busyUntil <= now }) else { return }
+        // La chanson de victoire et les sanglots de fin ne sont jamais sautés : ils coupent
+        // la voix de leur camp qui finit le plus tôt.
+        let essential = line == .bricoloSong || line == .bricoloSob
+        let free = voiceSlots.indices.first { voiceSlots[$0].faction == line.faction && voiceSlots[$0].busyUntil <= now }
+        let oldest = voiceSlots.indices.filter { voiceSlots[$0].faction == line.faction }
+            .min { voiceSlots[$0].busyUntil < voiceSlots[$1].busyUntil }
+        guard let slot = free ?? (essential ? oldest : nil) else { return }
         let node = voiceSlots[slot].node
         voiceSlots[slot].busyUntil = now + Double(buffer.frameLength) / Synth.rate
-        node.scheduleBuffer(buffer, at: nil, options: [])
+        node.scheduleBuffer(buffer, at: nil, options: free == nil ? .interrupts : [])
         if !node.isPlaying { node.play() }
     }
 }

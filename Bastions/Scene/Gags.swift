@@ -295,8 +295,10 @@ final class Gags {
         napping = false
         sleeper.hop(height: 14, then: .panic) { [weak sleeper] in
             sleeper?.run(.sequence([.wait(forDuration: 0.4), .run { [weak sleeper] in
-                sleeper?.setPose(.stand)
-                sleeper?.idle()
+                // S'il court déjà autour du cristal, c'est la fin de la panique qui le calmera.
+                guard let sleeper, sleeper.action(forKey: "panic") == nil else { return }
+                sleeper.setPose(.stand)
+                sleeper.idle()
             }]))
         }
     }
@@ -354,9 +356,10 @@ final class Gags {
             }
             say(.bricoloTadaa, cooldown: 1.5)
         case .invalid(let cells):
-            guard now - lastNope > 1 else { return }
+            let onBoard = cells.filter { Board.contains($0) }
+            guard !onBoard.isEmpty, now - lastNope > 1 else { return }
             lastNope = now
-            worker(at: center(of: cells.filter { Board.contains($0) })) { node in
+            worker(at: center(of: onBoard)) { node in
                 node.shakeHead()
             }
             say(.bricoloNope)
