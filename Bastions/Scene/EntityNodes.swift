@@ -86,9 +86,9 @@ final class EnemyNode: SKNode {
             member.face(left: offset.x > 0)
             if kind == .colossus {
                 let crown = SKSpriteNode(texture: Art.crown, size: CGSize(width: 12, height: 8))
-                crown.position = CGPoint(x: 1, y: 15)
+                crown.position = CGPoint(x: 0.5, y: 5)
                 crown.zPosition = 1
-                member.body.addChild(crown)
+                member.hat.addChild(crown)
             }
             member.idle()
             addChild(member)

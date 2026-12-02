@@ -121,11 +121,9 @@ final class Gags {
                     guard let self, let node else { return }
                     node.setPose(.parachute)
                     let land = top + CGPoint(x: side * 25, y: -70)
-                    let sway = SKAction.repeatForever(.sequence([.rotate(toAngle: 0.15, duration: 0.4), .rotate(toAngle: -0.15, duration: 0.4)]))
-                    node.body.run(sway, withKey: "sway")
+                    node.sway(true)
                     node.run(.sequence([.move(to: land, duration: 1.8), .run { [weak node] in
-                        node?.body.removeAction(forKey: "sway")
-                        node?.body.zRotation = 0
+                        node?.sway(false)
                         node?.setPose(.stand)
                     }, .wait(forDuration: 0.3), .run { [weak self, weak node] in
                         guard let self, let node else { return }
@@ -228,6 +226,16 @@ final class Gags {
         }
     }
 
+    /// Tous ceux qui voient la scène tournent les yeux vers `p`.
+    private func glance(at p: CGPoint, within distance: CGFloat) {
+        var watchers = guardians + Array(gunners.values)
+        for enemy in scene.enemyNodes.values { watchers += enemy.crew }
+        for creature in watchers where creature.parent != nil {
+            let me = layer.convert(.zero, from: creature)
+            if hypot(me.x - p.x, me.y - p.y) <= distance { creature.look(at: p, in: layer) }
+        }
+    }
+
     // MARK: Bricolos
 
     private func guardiansPanic() {
@@ -260,6 +268,9 @@ final class Gags {
         guard let node = gunners[id], now >= gunnerBusyUntil[id, default: 0],
               let cannon = scene.cannonNodes[id] else { return }
         node.stopIdle()
+        // Il suit des yeux le boulet qui part, en se bouchant les oreilles.
+        let aim = cannon.barrel.zRotation
+        node.look(at: cannon.position + CGPoint(x: cos(aim) * 200, y: sin(aim) * 200), in: layer)
         node.setPose(.earsCovered)
         var away = node.position - cannon.position
         let length = max(1, hypot(away.x, away.y))
@@ -339,11 +350,15 @@ final class Gags {
         case .enemyDestroyed(let p, _):
             let at = scene.point(p)
             eject(claimOrphans(near: at, within: cs * 1.5), from: at)
+            glance(at: at, within: cs * 6)
         case .enemiesRetreat:
             retreat()
         case .keepDestroyed:
             castleFlee()
+        case .explosion(let p, .playerHit):
+            glance(at: scene.point(p), within: cs * 5)
         case .explosion(let p, .playerMiss):
+            glance(at: scene.point(p), within: cs * 5)
             if let enemy = nearestEnemy(to: scene.point(p), within: cs * 2), enemy.crewTaunt() {
                 say(.ronchonLaugh, cooldown: 1)
             }
@@ -367,8 +382,9 @@ final class Gags {
         case .cannonHit(let id):
             gunnerHit(id)
         case .wallsPlaced(let cells):
+            glance(at: center(of: cells), within: cs * 7)
             guard Bool.random() else { return }
-            worker(at: center(of: cells)) { node in
+            worker(at: center(of: cells), life: 0.9) { node in
                 node.hop(height: 12, then: .cheer)
             }
             say(.bricoloTadaa, cooldown: 1.5)
@@ -382,7 +398,7 @@ final class Gags {
             say(.bricoloNope)
         case .wallRepaired(let cell):
             let ouch = rare
-            worker(at: scene.point(cell.center), life: ouch ? 1 : 0.6) { node in
+            worker(at: scene.point(cell.center), life: ouch ? 1.4 : 1) { node in
                 node.hop(height: 6) { [weak node] in node?.hop(height: 6) }
                 if ouch {
                     node.run(.sequence([.wait(forDuration: 0.3), .run { [weak node] in
