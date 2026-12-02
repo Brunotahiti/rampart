@@ -149,6 +149,8 @@ struct ResultOverlay: View {
     @ObservedObject private var net = MultiplayerService.shared
     @Environment(\.isNarrow) private var narrow
     @State private var starsShown = 0
+    /// Tirée une fois : la variante du sous-titre ne change pas quand la vue se redessine.
+    @State private var quip = Int.random(in: 0..<1000)
 
     private var title: String {
         if session.mode == .survival { return L("Citadelle tombée") }
@@ -156,14 +158,28 @@ struct ResultOverlay: View {
     }
 
     private var subtitle: String {
+        let waves = result.wavesCleared
         if session.mode == .survival {
-            return L("Vagues repoussées : %lld", result.wavesCleared)
+            return Quips.pick([L("Vagues repoussées : %lld", waves),
+                               L("Vagues repoussées : %lld. Les Bricolos vont faire la sieste.", waves),
+                               L("Vagues repoussées : %lld. Pas mal pour des amateurs.", waves)], seed: quip)
         }
         if session.mode.isMultiplayer && !result.victory && result.crystalPercent > 0 {
-            return L("La citadelle alliée est tombée.")
+            return Quips.pick([L("La citadelle alliée est tombée."),
+                               L("La citadelle alliée est tombée. Elle avait oublié de fermer la porte.")], seed: quip)
         }
-        if case .duel = session.mode, result.victory { return L("Ton adversaire est tombé.") }
-        return result.victory ? L("Le cristal est sauvé.") : L("Le cristal s’est éteint.")
+        if case .duel = session.mode, result.victory {
+            return Quips.pick([L("Ton adversaire est tombé."), L("Ton adversaire est tombé. Sans rancune !"),
+                               L("Ton adversaire est tombé. Il s’en remettra.")], seed: quip)
+        }
+        if result.victory {
+            return Quips.pick([L("Le cristal est sauvé."), L("Les Ronchons rentrent chez leur maman."),
+                               L("Cristal sauvé. Les Bricolos réclament une prime."),
+                               L("Les Ronchons sont partis bouder ailleurs.")], seed: quip)
+        }
+        return Quips.pick([L("Le cristal s’est éteint."), L("Le cristal s’est éteint. Quelqu’un a pensé à le recharger ?"),
+                           L("Les Ronchons dansent sur ton rempart."),
+                           L("Le cristal s’est éteint. Les Bricolos sont inconsolables.")], seed: quip)
     }
 
     private var nextLevel: Int? {
@@ -195,6 +211,7 @@ struct ResultOverlay: View {
                     }
                     Text("\(result.score)")
                         .font(.rounded(44, .heavy)).monospacedDigit().foregroundStyle(.white)
+                    CreatureDance(victory: result.victory)
                     if result.isBest {
                         Label("Nouveau record !", systemImage: "trophy.fill")
                             .font(.rounded(15)).foregroundStyle(Palette.gold)

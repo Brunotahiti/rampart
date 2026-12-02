@@ -65,7 +65,7 @@ extension GameSession {
         score += 250
         wavesCleared += 1
         waveIndex += 1
-        events.append(.text(L("Vague repoussée +250"), level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
+        events.append(.text(Quips.waveCleared, level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
         if let total = totalWaves, waveIndex >= total {
             if case .alliance = mode {
                 // La victoire est commune : il faut que l'allié ait lui aussi tenu.
@@ -595,7 +595,7 @@ extension GameSession {
             audio.play(.impact)
             Haptics.medium()
             if !cannons[index].isAlive {
-                events.append(.text(L("Canon hors service"), p.to + CGPoint(x: 0, y: 0.8), .bad))
+                events.append(.text(Quips.cannonDown, p.to + CGPoint(x: 0, y: 0.8), .bad))
                 if selectedCannon == cannons[index].id {
                     selectedCannon = cannons.first(where: { $0.isUsable })?.id
                 }
@@ -617,7 +617,7 @@ extension GameSession {
             let wasEnclosed = enclosed
             recomputeTerritory()
             if wasEnclosed && !enclosed {
-                events.append(.text(L("Brèche !"), cell.center + CGPoint(x: 0, y: 0.8), .bad))
+                events.append(.text(Quips.breach, cell.center + CGPoint(x: 0, y: 0.8), .bad))
             }
         } else {
             walls[cell] = remaining

@@ -572,7 +572,7 @@ final class GameSession: ObservableObject {
             score += bonus
             events.append(.text(L("Territoire +%lld", bonus), level.crystal.center + CGPoint(x: 0, y: 1.2), .good))
         } else {
-            events.append(.text(L("Cristal exposé !"), level.crystal.center + CGPoint(x: 0, y: 1.2), .bad))
+            events.append(.text(Quips.crystalExposed, level.crystal.center + CGPoint(x: 0, y: 1.2), .bad))
             damageCrystal(20, ignoreShield: true)
             if crystalHP <= 0 {
                 finish(victory: false)
@@ -701,7 +701,8 @@ final class GameSession: ObservableObject {
             best: max(previousBest, countsAsBest ? score : previousBest),
             isBest: countsAsBest && score > previousBest && score > 0
         )
-        audio.play(victory ? .victory : .defeat)
+        // Les Bricolos chantent leur victoire, ou sanglotent.
+        Voice.play(victory ? .bricoloSong : .bricoloSob)
         if victory { Haptics.success() } else { Haptics.error() }
     }
 
